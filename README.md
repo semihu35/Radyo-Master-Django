@@ -129,7 +129,7 @@ Kurulumun iki yolu var. İkisi de aynı betiği çalıştırır ve aynı sonucu 
 Sunucuda şu komutu yapıştırıp Enter'a bas:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/semihu35/radyo-master-django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
+curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
 Betik dosyaları GitHub'dan kendisi indirir.
@@ -969,7 +969,7 @@ cd /root && unzip -o radyo-master-django-1.0.0.zip && cp -a radyo-master-django-
 GitHub'dan indirmek istersen:
 
 ```
-cd /root && curl -fsSL https://codeload.github.com/semihu35/radyo-master-django/tar.gz/refs/heads/main -o kaynak.tar.gz && mkdir -p kaynak && tar -xzf kaynak.tar.gz -C kaynak && cp -a kaynak/radyo-master-django-main /opt/radyo-master/kod
+cd /root && curl -fsSL https://codeload.github.com/semihu35/Radyo-Master-Django/tar.gz/refs/heads/main -o kaynak.tar.gz && mkdir -p kaynak && tar -xzf kaynak.tar.gz -C kaynak && cp -a kaynak/Radyo-Master-Django-main /opt/radyo-master/kod
 ```
 
 ### 4. Python ortamı
@@ -1021,7 +1021,7 @@ RM_DB_SIFRE=SIFRE
 RM_DB_SUNUCU=127.0.0.1
 RM_DB_PORT=5432
 RM_REDIS=redis://127.0.0.1:6379/3
-RM_DEPO=semihu35/radyo-master-django
+RM_DEPO=semihu35/Radyo-Master-Django
 ```
 
 Kaydet ve çık (nano'da Ctrl+O, Enter, Ctrl+X). Sonra dosyanın izinlerini ayarla:
@@ -1191,7 +1191,7 @@ sudo -i
 ```
 
 ```
-curl -fsSL https://raw.githubusercontent.com/semihu35/radyo-master-django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
+curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
 SSL adımı bu noktada büyük ihtimalle başarısız olur, çünkü dış dünya henüz Ubuntu'ya ulaşamıyor.

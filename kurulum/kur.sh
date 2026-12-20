@@ -10,7 +10,7 @@
 set -Eeuo pipefail
 
 # ---------------------------------------------------------------- değiştirilebilir ayarlar
-DEPO="semihu35/radyo-master-django"
+DEPO="semihu35/Radyo-Master-Django"
 DAL="main"
 TAILWIND_SURUMU="v4.3.5"
 

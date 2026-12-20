@@ -22,7 +22,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 DEPO="$(grep -E '^RM_DEPO=' "$ORTAM" | cut -d= -f2- || true)"
-DEPO="${DEPO:-semihu35/radyo-master-django}"
+DEPO="${DEPO:-semihu35/Radyo-Master-Django}"
 
 : >"$KAYIT"
 chmod 600 "$KAYIT"
