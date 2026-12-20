@@ -1,0 +1,54 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>Başvuruyu kabul ettiysen Kullanıcılar bölümünden o kişiye DJ hesabı açabilirsin.{% if smtp_var %} Kabul ya da ret dediğinde başvurana e-posta da gider.{% endif %}</p>
+{% if not basvurular %}
+<p>Henüz başvuru gelmemiş.</p>
+{% else %}
+<ul class="ozet-liste">
+{% for b in basvurular %}
+  <li>
+    <h2>{{ b.ad_soyad }}</h2>
+    <ul>
+      <li>E-posta: <a href="mailto:{{ b.eposta }}">{{ b.eposta }}</a></li>
+      {% if b.telefon %}<li>Telefon: {{ b.telefon }}</li>{% endif %}
+      <li>Yaş: {{ b.yas|default:"0" }}</li>
+      <li>Program türü: {{ b.program_turu }}</li>
+      <li>Uygun günler: {{ b.gunler }}</li>
+      <li>Kullandığı programlar: {{ b.programlar|default:"belirtilmemiş" }}</li>
+      <li>Tecrübe: {{ b.seviye }}</li>
+    </ul>
+    {% if b.mesaj %}<p>Notu: {{ b.mesaj|br }}</p>{% endif %}
+    <p class="ipucu">{{ b.tarih|tarih }} - <span class="basvuru-durumu">Durum: {{ b.durum_metni }}</span></p>
+    <div class="satirli">
+      <a class="dugme" href="mailto:{{ b.eposta }}?subject={{ konu }}">E-posta ile dön: {{ b.ad_soyad }}</a>
+      <form method="post" action="/dj/basvurular" class="ajax-islem" data-kapsayici="li" data-durum=".basvuru-durumu">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="basvurular">
+        <input type="hidden" name="islem" value="kabul">
+        <input type="hidden" name="id" value="{{ b.id }}">
+        <button type="submit" class="dugme">Kabul et: {{ b.ad_soyad }}</button>
+      </form>
+      <form method="post" action="/dj/basvurular" class="ajax-islem" data-kapsayici="li" data-durum=".basvuru-durumu">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="basvurular">
+        <input type="hidden" name="islem" value="red">
+        <input type="hidden" name="id" value="{{ b.id }}">
+        <button type="submit" class="dugme">Reddet: {{ b.ad_soyad }}</button>
+      </form>
+      <form method="post" action="/dj/basvurular" class="ajax-islem" data-kapsayici="li" data-sor="Bu başvuruyu silmek istediğine emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="basvurular">
+        <input type="hidden" name="islem" value="sil">
+        <input type="hidden" name="id" value="{{ b.id }}">
+        <button type="submit" class="dugme tehlike">Sil: {{ b.ad_soyad }}</button>
+      </form>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% endif %}
+<form method="get" action="/api/disa-aktar" class="gezinme-formu">
+  <input type="hidden" name="tur" value="basvurular">
+  <button type="submit" class="dugme">Başvuruları CSV olarak indir</button>
+</form>
+{% endblock %}

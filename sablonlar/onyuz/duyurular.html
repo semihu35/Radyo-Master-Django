@@ -1,0 +1,14 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>Duyurular</h1>
+{% include "ortak/bildirimler.html" %}
+{% if not duyurular %}
+<p>Şu anda yayında duyuru yok.</p>
+{% else %}{% for d in duyurular %}
+  <article class="kutu" aria-labelledby="duyuru-{{ d.id }}">
+    <h2 id="duyuru-{{ d.id }}">{{ d.baslik }}</h2>
+    <p>{{ d.metin|br }}</p>
+    <p class="ipucu">Yayınlanma: {{ d.olusturma|tarih }}</p>
+  </article>
+{% endfor %}{% endif %}
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>
+  {% if sorunlu == 0 %}Her şey yolunda görünüyor.{% else %}{{ sorunlu }} maddede sorun var, aşağıda işaretli.{% endif %}
+  Bir aksaklık yaşarsan önce bu sayfaya bak.
+</p>
+
+<section class="kutu" aria-labelledby="k-baslik">
+  <h2 id="k-baslik">Kontroller</h2>
+  <ul class="ozet-liste">
+    {% for k in kontroller %}
+    <li>
+      <p>{{ k.ad }}: {{ k.deger }}{% if not k.tamam %} - SORUN VAR{% endif %}</p>
+      <p class="ipucu">{{ k.not }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="kutu" aria-labelledby="yedek-baslik">
+  <h2 id="yedek-baslik">Yedek</h2>
+  <p>Aşağıdaki düğme bütün veri tabanını ve yüklediğin görselleri tek dosya olarak indirir: ayarlar, kullanıcılar, yayın akışı,
+     istekler, mesajlar, başvurular, sayfalar, duyurular, yayın kayıtları, şarkı geçmişi, dinleyici kayıtları ve bildirim aboneleri. Ara ara indirip saklaman iyi olur.</p>
+  <form method="get" action="/api/yedek" class="gezinme-formu">
+    <button type="submit" class="dugme birincil">Veri tabanı yedeğini indir</button>
+  </form>
+  <p>Ayrıca her gece saat 04:00'te sunucuda kendiliğinden yedek alınır ve son {{ yedek_sayisi }} yedek saklanır. Sayıyı Site ayarları, Genel sekmesinden değiştirebilirsin.</p>
+  <form method="post" action="/dj/saglik">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="yedek_al">
+    <button type="submit" class="dugme">Şimdi sunucuda yedek al</button>
+  </form>
+  <h3 class="mt-6">Sunucudaki yedekler</h3>
+  {% if not yedekler %}<p>Sunucuda henüz yedek yok.</p>{% else %}
+  <ul class="ozet-liste">
+    {% for y in yedekler %}<li>
+      <p>{{ y.tarih }}{% if y.neden %}, {{ y.neden }}{% endif %}, {{ y.boyut_metni }}</p>
+      <div class="satirli">
+        <form method="get" action="/dj/saglik/yedek/{{ y.ad }}" class="gezinme-formu">
+          <button type="submit" class="dugme">İndir: {{ y.tarih }} yedeği</button>
+        </form>
+        <form method="post" action="/dj/saglik" class="onay-iste" data-sor="Site {{ y.tarih }} tarihli yedekteki haline dönecek. O andan sonra yapılan her değişiklik silinir. Dönmeden önce şimdiki halin yedeği kendiliğinden alınır. Emin misin?">
+          {% csrf_token %}
+          <input type="hidden" name="islem" value="geri_don">
+          <input type="hidden" name="ad" value="{{ y.ad }}">
+          <button type="submit" class="dugme tehlike">Bu yedeğe geri dön: {{ y.tarih }}</button>
+        </form>
+        <form method="post" action="/dj/saglik" class="onay-iste" data-sor="Bu yedek silinecek. Emin misin?">
+          {% csrf_token %}
+          <input type="hidden" name="islem" value="sil">
+          <input type="hidden" name="ad" value="{{ y.ad }}">
+          <button type="submit" class="dugme tehlike">Sil: {{ y.tarih }} yedeği</button>
+        </form>
+      </div>
+    </li>{% endfor %}
+  </ul>{% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="hata-baslik">
+  <h2 id="hata-baslik">Son hata kayıtları</h2>
+  {% if not hatalar %}
+  <p>Kayıtlı hata yok.</p>
+  {% else %}
+  <p>Dosya boyutu: {{ hata_boyutu }} kilobayt. Son on kayıt:</p>
+  <ul class="ozet-liste">
+    {% for satir in hatalar %}<li>{{ satir }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

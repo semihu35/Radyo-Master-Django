@@ -1,0 +1,24 @@
+[Unit]
+Description=Radyo Master Django web uygulaması
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=__KULLANICI__
+Group=__KULLANICI__
+WorkingDirectory=__KOD__
+RuntimeDirectory=radyo-master
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStart=__SANAL__/bin/gunicorn radyomaster.asgi:application --worker-class uvicorn_worker.UvicornWorker --workers 2 --bind unix:/run/radyo-master/web.sock --umask 007 --timeout 300 --graceful-timeout 20 --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=__VERI__
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+<section class="kutu suan" aria-labelledby="suan-baslik">
+  <h2 id="suan-baslik">Şu an yayında</h2>
+  <div aria-live="polite" id="suan-alan">
+    <p class="suan-program" id="suan-program">{{ suan.program }}</p>
+    <p class="suan-dj" id="suan-dj">{% if suan.dj %}Sunan: {{ suan.dj }}{% endif %}</p>
+    {% if parca_goster %}<p class="suan-parca" id="suan-parca">{% if suan.parca %}Çalan parça: {{ suan.parca }}{% endif %}</p>
+    {% endif %}<p class="suan-saat" id="suan-saat"{% if not suan.baslangic %} hidden{% endif %}>{% if suan.baslangic %}Yayın saati: {{ suan.baslangic }} - {{ suan.bitis }}{% endif %}</p>
+    {% if dinleyici_goster and suan.dinleyici is not None %}<p class="suan-dinleyici" id="suan-dinleyici">Şu an {{ suan.dinleyici }} kişi dinliyor.</p>
+    {% endif %}
+  </div>
+  <div id="suan-bos-alan"{% if suan.canli %} hidden{% endif %}>
+    <p class="suan-bos">{{ yayin_yok_metni }}</p>
+    <p class="suan-sonraki" id="suan-sonraki"{% if not sonraki %} hidden{% endif %}>{% if sonraki %}Sıradaki program: {{ sonraki.program }}, {{ sonraki.ne_zaman }}{% if sonraki.dj_adi %}, sunan {{ sonraki.dj_adi }}{% endif %}.{% endif %}</p>
+  </div>
+</section>

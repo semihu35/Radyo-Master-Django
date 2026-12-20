@@ -1,0 +1,21 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>Yayıncı girişi</h1>
+{% include "ortak/bildirimler.html" %}
+<p id="giris-aciklama">Bu bölüm yönetici ve DJ hesapları içindir. Dinleyicilerin hesap açmasına gerek yoktur.</p>
+<section class="kutu" aria-labelledby="giris-baslik">
+  <h2 id="giris-baslik">Hesabına gir</h2>
+  <form method="post" action="/dj" class="form dogrula" aria-describedby="giris-aciklama">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="g-kadi">Kullanıcı adı</label>
+      <input id="g-kadi" name="kullanici_adi" type="text" required autocomplete="username" maxlength="40">
+    </div>
+    <div class="alan">
+      <label for="g-sifre">Şifre</label>
+      <input id="g-sifre" name="sifre" type="password" required autocomplete="current-password">
+    </div>
+    <button type="submit" class="dugme birincil">Giriş yap</button>
+  </form>
+</section>
+{% endblock %}

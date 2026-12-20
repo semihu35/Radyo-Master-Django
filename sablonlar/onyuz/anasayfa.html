@@ -1,0 +1,41 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+{% if banner %}<img class="site-banner" src="{{ banner }}" alt="">
+{% endif %}<h1>{{ site_ad_ham }}</h1>
+{% include "ortak/bildirimler.html" %}
+{% if suan_goster %}{% include "onyuz/suan.html" %}{% endif %}
+{% include "onyuz/oynatici.html" %}
+<section class="kutu" aria-labelledby="istek-baslik" id="istek-acik-kutu"{% if not istek_acik %} hidden{% endif %}>
+  <h2 id="istek-baslik">Şarkı isteği</h2>
+  <p id="istek-aciklama">{{ istek_metni }}</p>
+  <form method="post" action="/istek" class="form dogrula" aria-describedby="istek-aciklama">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="istek-ad">Adınız ve soyadınız (zorunlu)</label>
+      <input id="istek-ad" name="ad" type="text" required autocomplete="name" maxlength="80">
+    </div>
+    <div class="alan">
+      <label for="istek-sarki">Şarkı isteğiniz (zorunlu)</label>
+      <input id="istek-sarki" name="sarki" type="text" required maxlength="140">
+      <p class="ipucu">Örnek yazım: sanatçı adı - şarkı adı</p>
+    </div>
+    <div class="alan">
+      <label for="istek-mesaj">Mesajınız (isteğe bağlı)</label>
+      <textarea id="istek-mesaj" name="mesaj" rows="4" maxlength="500"></textarea>
+    </div>
+    <button type="submit" class="dugme birincil">İsteği gönder</button>
+  </form>
+</section>
+<section class="kutu" aria-labelledby="istek-kapali-baslik" id="istek-kapali-kutu"{% if istek_acik %} hidden{% endif %}>
+  <h2 id="istek-kapali-baslik">Şarkı isteği</h2>
+  <p>{{ istek_kapali_metni }}</p>
+</section>
+{% if push_hazir %}
+<section class="kutu" aria-labelledby="bildirim-baslik" id="bildirim-kutusu" data-anahtar="{{ vapid_acik }}">
+  <h2 id="bildirim-baslik">Bildirimler</h2>
+  <p>Canlı yayın başladığında telefonuna ya da bilgisayarına bildirim gelsin istersen abone ol. İstediğin zaman aboneliği kapatabilirsin.</p>
+  <button type="button" class="dugme" id="bildirim-dugmesi" hidden>Bildirimlere abone ol</button>
+  <p role="status" aria-live="polite" id="bildirim-durum"></p>
+</section>
+{% endif %}
+{% endblock %}

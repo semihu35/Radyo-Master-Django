@@ -1,0 +1,2 @@
+{% for b in bildirimler %}<p class="mesaj mesaj-{{ b.tip }}" role="{% if b.tip == 'hata' %}alert{% else %}status{% endif %}" tabindex="-1"{% if forloop.first %} id="ilk-bildirim"{% endif %}>{% if b.tip == 'hata' %}Hata: {% else %}Tamam: {% endif %}{{ b.metin }}</p>
+{% endfor %}

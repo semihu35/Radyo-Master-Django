@@ -1,0 +1,88 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if sunucu_ozeti %}
+<section class="kutu" aria-labelledby="sunucu-ozet-baslik">
+  <h2 id="sunucu-ozet-baslik">Yayın sunucusu özeti</h2>
+  {% if not yayin_url_var %}
+  <p>Yayın adresi tanımlı değil. Site ayarları, Yayın sekmesinden gir.</p>
+  {% elif not sunucu_takip %}
+  <p>Sunucudan bilgi çekme kapalı. Açmak için Site ayarları, Yayın sekmesine bak.</p>
+  {% elif durum_bilgisi and durum_bilgisi.ulasildi %}
+  <ul class="ozet-liste">
+    <li>Sunucuya ulaşılıyor.</li>
+    <li>Çalan parça: {% if durum_bilgisi.parca %}{{ durum_bilgisi.parca }}{% else %}bilgi gelmiyor{% endif %}</li>
+    <li>Dinleyici sayısı: {% if durum_bilgisi.dinleyici is not None %}{{ durum_bilgisi.dinleyici }}{% else %}bilgi gelmiyor{% endif %}</li>
+  </ul>
+  {% else %}
+  <p class="mesaj mesaj-hata" role="alert">
+    Yayın sunucusuna ulaşılamıyor{% if gecen_dakika is not None %}, son ulaşım {{ gecen_dakika }} dakika önceydi{% endif %}.
+    Yayın kapalı olabilir, adres yanlış olabilir ya da sunucu dış bağlantıya izin vermiyor olabilir.
+    Ses yine de çalabilir. Bu uyarı yalnızca bilgi akışıyla ilgilidir.
+  </p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="kutu" aria-labelledby="yayin-durumu-baslik">
+  <h2 id="yayin-durumu-baslik">Yayın durumu</h2>
+  {% if canli %}
+  <p>{{ canli.dj }} yayında: {{ canli.program }}. Başlangıç saati {{ canli_baslangic }}.</p>
+  {% else %}
+  <p>Şu anda canlı yayın yok. Yayına çıkmak için menüden Canlı yayın bölümüne gir.</p>
+  {% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="ozet-baslik">
+  <h2 id="ozet-baslik">Özet</h2>
+  <ul class="ozet-liste">
+    <li>Şu an yayında: {{ suan.program }}{% if suan.dj %}, sunan {{ suan.dj }}{% endif %} ({{ suan.kaynak }})</li>
+    <li>Bekleyen şarkı isteği: {{ bekleyen }}</li>
+    {% if basvuru_sayisi is not None %}<li>Bekleyen DJ başvurusu: {{ basvuru_sayisi }}</li>{% endif %}
+    {% if mesaj_sayisi is not None %}<li>Okunmamış iletişim mesajı: {{ mesaj_sayisi }}</li>{% endif %}
+    <li>Kayıtlı program sayısı: {{ program_sayisi }}</li>
+  </ul>
+</section>
+
+{% if istek_gorur %}
+<section class="kutu" aria-labelledby="canli-baslik" data-son-istek="{{ son_istek }}" id="canli-istek-kutusu">
+  <h2 id="canli-baslik">Canlı istek akışı</h2>
+  <p id="canli-aciklama">
+    Bu bölüm sayfa yenilenmeden kendini tazeler. Yeni istek geldiğinde kısa bir uyarı sesi çalar
+    ve istek aşağıya eklenir.
+  </p>
+  <div class="onay">
+    <input type="checkbox" id="ses-uyari" checked>
+    <label for="ses-uyari">Yeni istek gelince uyarı sesi çalsın</label>
+  </div>
+  <p role="status" aria-live="polite" id="canli-durum">Dinlemede.</p>
+  <ul class="ozet-liste" id="canli-liste">{% for i in akis_listesi %}<li><h3>{{ i.sarki }}</h3><p>İsteyen: {{ i.ad }} - {{ i.tarih|tarih }}</p>{% if i.mesaj %}<p>Mesaj: {{ i.mesaj }}</p>{% endif %}</li>{% endfor %}</ul>
+  <p><a href="/dj/istekler">Tüm istekleri aç</a></p>
+</section>
+{% endif %}
+
+<section class="kutu" aria-labelledby="hizli-baslik">
+  <h2 id="hizli-baslik">Şu an çalanı hızlı değiştir</h2>
+  <p id="hizli-aciklama">
+    Burası yalnızca sitede görünen yazıyı değiştirir, yayın başlatmaz.
+    Yayına çıkmak için menüden Canlı yayın bölümüne gir ve Yayına başladım düğmesine bas.
+    Elle giriş açıkken yayın akışı yok sayılır. Kapattığında site yine akışa,
+    akışta program yoksa {{ otomatik_dj }} bilgisine döner.
+  </p>
+  <form method="post" action="/dj/panel" class="form" aria-describedby="hizli-aciklama">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="h-program">Program adı</label>
+      <input id="h-program" name="program" type="text" maxlength="120" value="{{ elle_program }}">
+    </div>
+    <div class="alan">
+      <label for="h-dj">Sunan kişi (isteğe bağlı)</label>
+      <input id="h-dj" name="dj" type="text" maxlength="80" value="{{ elle_dj }}">
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="h-aktif" name="aktif" value="evet"{% if elle_aktif %} checked{% endif %}>
+      <label for="h-aktif">Elle girilen bilgiyi kullan</label>
+    </div>
+    <button type="submit" class="dugme birincil">Kaydet</button>
+  </form>
+</section>
+{% endblock %}

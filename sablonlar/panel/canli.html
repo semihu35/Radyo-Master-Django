@@ -1,0 +1,85 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if yayinda %}
+<section class="kutu" aria-labelledby="durum-baslik">
+  <h2 id="durum-baslik">Yayın durumu</h2>
+  <ul class="ozet-liste">
+    <li>Yayında: {{ bilgi.program }}, sunan {{ bilgi.dj }}</li>
+    <li>Başlangıç: {{ baslangic }}</li>
+    <li>Bitirmezsen yayın şu saatte kendiliğinden kapanır: {{ dusme }}</li>
+  </ul>
+  {% if bitirebilir %}
+  <form method="post" action="/dj/canli">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="bitir">
+    <button type="submit" class="dugme tehlike">Yayını bitirdim</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="istek-baslik" id="istek-listesi" data-son="{{ son_id }}" data-taban="/">
+  <h2 id="istek-baslik">İstekler</h2>
+  <div class="onay">
+    <input type="checkbox" id="ses-uyari" checked>
+    <label for="ses-uyari">Yeni istek gelince uyarı sesi çalsın</label>
+  </div>
+  <p role="status" aria-live="polite" id="istek-durum">
+    {% if istekler %}{{ istekler|length }} bekleyen istek var.{% else %}Şu an bekleyen istek yok.{% endif %}
+  </p>
+
+  <div id="istek-kutulari">
+    {% for i in istekler %}
+    <details class="istek-kutusu" data-id="{{ i.id }}" data-sarki="{{ i.sarki }}">
+      <summary>{{ i.sarki }} - {{ i.ad }}</summary>
+      {% if i.mesaj %}<p>Mesaj: {{ i.mesaj }}</p>{% endif %}
+      <p class="ipucu">{{ i.tarih|tarih }}</p>
+      <button type="button" class="dugme caldim-dugmesi">Çaldım: {{ i.sarki }}</button>
+    </details>
+    {% endfor %}
+  </div>
+  <p class="ipucu">Çaldım dediğin istek listeden düşer. Kayıt silinmez, yönetici panelinde durmaya devam eder.</p>
+</section>
+
+{% else %}
+<section class="kutu" aria-labelledby="kontrol-baslik">
+  <h2 id="kontrol-baslik">Yayın öncesi kontrol</h2>
+  <ul class="ozet-liste">
+    <li>Yayın adresi: {% if adres_var %}tanımlı{% else %}TANIMLI DEĞİL, yöneticiye söyle{% endif %}</li>
+    <li>Yayın sunucusu: {{ sunucu_metni }}</li>
+    <li>Şu an yayında başka biri: yok</li>
+    <li>Akışa göre programın: {% if olasi %}{{ olasi.program }}, saat {{ olasi_saat }}{% else %}bu saatte kayıtlı programın yok{% endif %}</li>
+  </ul>
+</section>
+
+<section class="kutu" aria-labelledby="baslat-baslik">
+  <h2 id="baslat-baslik">Yayına başla</h2>
+  {% if olasi %}
+    <p id="baslat-aciklama">
+      Yayın akışına göre programın: {{ olasi.program }},
+      saat {{ olasi_saat }}.
+      Düğmeye bastığında sitede bu program adı görünür, istek formu açılır.
+    </p>
+    <form method="post" action="/dj/canli" aria-describedby="baslat-aciklama">
+      {% csrf_token %}
+      <input type="hidden" name="islem" value="baslat">
+      <button type="submit" class="dugme birincil">Yayına başladım</button>
+    </form>
+  {% else %}
+    <p id="baslat-aciklama">
+      Yayın akışında bu saate ait bir programın yok. Yayına başlamak için yayınını
+      kısaca tanımla, sitede bu başlık görünecek.
+    </p>
+    <form method="post" action="/dj/canli" class="form dogrula" aria-describedby="baslat-aciklama">
+      {% csrf_token %}
+      <input type="hidden" name="islem" value="baslat">
+      <div class="alan">
+        <label for="c-program">Yayınınızı tanımlayın (zorunlu)</label>
+        <input id="c-program" name="program" type="text" required maxlength="120">
+        <p class="ipucu">Örnek: Gece Kuşağı, İstek Saati, Serbest yayın.</p>
+      </div>
+      <button type="submit" class="dugme birincil">Yayına başladım</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

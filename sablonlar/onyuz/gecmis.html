@@ -1,0 +1,17 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>Çalınan şarkılar</h1>
+{% include "ortak/bildirimler.html" %}
+{% if not kayitlar %}
+<p>Henüz kayıt yok. Yayın başladıktan bir süre sonra burada son çalınan şarkılar listelenir.</p>
+{% else %}
+<p>Son {{ kayitlar|length }} şarkı, en yeniden eskiye doğru.</p>
+<ul class="ozet-liste">
+  {% for k in kayitlar %}<li>
+    <p>{{ k.parca }}</p>
+    <p class="ipucu">{{ k.tarih|tarih }}{% if k.dj_adi %}, {{ k.dj_adi }} yayınında{% endif %}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

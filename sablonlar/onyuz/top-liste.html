@@ -1,0 +1,24 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>En çok çalınanlar</h1>
+{% include "ortak/bildirimler.html" %}
+{% if not hafta and not ay %}<p>Liste için henüz yeterli kayıt yok. Birkaç gün yayın yapıldıktan sonra burası dolar.</p>{% endif %}
+{% if hafta %}
+<section class="kutu" aria-labelledby="hafta-baslik">
+  <h2 id="hafta-baslik">Son yedi gün</h2>
+  <ol>
+    {% for k in hafta %}<li>{{ k.parca }}, {{ k.adet }} kez</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% if ay %}
+<section class="kutu" aria-labelledby="ay-baslik">
+  <h2 id="ay-baslik">Son otuz gün</h2>
+  <ol>
+    {% for k in ay %}<li>{{ k.parca }}, {{ k.adet }} kez</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}

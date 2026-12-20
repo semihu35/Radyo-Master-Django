@@ -1,0 +1,6 @@
+{% if iletisim.var %}<section class="kutu" aria-labelledby="iletisim-bilgi-baslik">
+<h2 id="iletisim-bilgi-baslik">İletişim bilgileri</h2>
+{% if iletisim.eposta or iletisim.telefon or iletisim.adres %}<ul>{% if iletisim.eposta %}<li>E-posta: {{ iletisim.eposta }}</li>{% endif %}{% if iletisim.telefon %}<li>Telefon: {{ iletisim.telefon }}</li>{% endif %}{% if iletisim.adres %}<li>Adres: {{ iletisim.adres }}</li>{% endif %}</ul>{% endif %}
+{% if iletisim.eposta or iletisim.telefon %}<div class="dugmeler" role="group" aria-label="İletişim düğmeleri">{% if iletisim.eposta %}<a class="dugme" href="mailto:{{ iletisim.eposta }}">E-posta gönder</a>{% endif %}{% if iletisim.telefon %}<a class="dugme" href="tel:{{ iletisim.tel }}">Ara</a>{% if iletisim.whatsapp %}<a class="dugme" href="https://wa.me/{{ iletisim.whatsapp }}" rel="noopener">WhatsApp'tan yaz</a>{% endif %}{% endif %}</div>{% endif %}
+{% if iletisim.sosyal %}<h3>Sosyal medya</h3><ul>{% for h in iletisim.sosyal %}<li><a href="{{ h.adres }}" rel="noopener">{{ h.ad }} sayfamız</a></li>{% endfor %}</ul>{% endif %}
+</section>{% endif %}

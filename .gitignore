@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+/veri/
+/.venv/
+/ortam
+*.log
+.DS_Store
+dump.rdb

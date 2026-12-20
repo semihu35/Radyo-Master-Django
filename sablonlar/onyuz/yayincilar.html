@@ -1,0 +1,22 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>Yayıncılarımız</h1>
+{% include "ortak/bildirimler.html" %}
+<p>Yayın akışındaki programlar, yayıncının adına göre eşleştirilir.</p>
+{% for y in yayincilar %}
+  <section class="kutu" aria-labelledby="yayinci-{{ y.id }}">
+    <h2 id="yayinci-{{ y.id }}">{{ y.ad }}</h2>
+    {% if y.yayinda %}<p class="yayinda-rozeti">Şu an yayında.</p>{% endif %}
+    {% if y.tanitim %}<p>{{ y.tanitim|br }}</p>{% endif %}
+    {% if not y.tanitim and not y.programlar %}
+    <p>Bu yayıncı henüz tanıtım yazısı eklemedi.</p>
+    {% endif %}
+    {% if y.programlar %}
+    <h3>Programları</h3>
+    <ul>
+      {% for s in y.programlar %}<li>{{ s }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+{% endfor %}
+{% endblock %}

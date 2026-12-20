@@ -1,0 +1,16 @@
+[Unit]
+Description=Radyo Master Django dakikalık işler
+After=postgresql.service redis-server.service
+
+[Service]
+Type=oneshot
+User=__KULLANICI__
+Group=__KULLANICI__
+WorkingDirectory=__KOD__
+ExecStart=__SANAL__/bin/python manage.py dakikalik
+TimeoutStartSec=55
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=__VERI__

@@ -1,0 +1,21 @@
+[Unit]
+Description=Radyo Master Django arka plan işçisi (bildirim ve e-posta)
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=__KULLANICI__
+Group=__KULLANICI__
+WorkingDirectory=__KOD__
+ExecStart=__SANAL__/bin/python manage.py isci
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=__VERI__
+
+[Install]
+WantedBy=multi-user.target

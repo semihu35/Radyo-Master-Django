@@ -1,0 +1,69 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<section class="kutu" aria-labelledby="s-liste-baslik">
+  <h2 id="s-liste-baslik">Mevcut sayfalar</h2>
+  {% if not sayfalar %}
+  <p>Henüz sayfa yok.</p>
+  {% else %}
+  <ul class="ozet-liste">
+  {% for s in sayfalar %}
+    <li>
+      <h3>{{ s.baslik }}</h3>
+      <p class="ipucu">Adres eki: {{ s.slug }}, menüde: {% if s.menude %}evet{% else %}hayır{% endif %}, sıra: {{ s.sira }}</p>
+      <div class="satirli">
+        <a href="/dj/sayfalar?duzenle={{ s.id }}">Düzenle: {{ s.baslik }}</a>
+        <a href="/sayfa/{{ s.slug }}">Sitede aç: {{ s.baslik }}</a>
+        <form method="post" action="/dj/sayfalar" class="ajax-islem" data-kapsayici="li" data-sor="Bu sayfayı silmek istediğine emin misin?">
+          {% csrf_token %}
+          <input type="hidden" name="tur" value="sayfalar">
+          <input type="hidden" name="islem" value="sil">
+          <input type="hidden" name="id" value="{{ s.id }}">
+          <button type="submit" class="dugme tehlike">Sil: {{ s.baslik }}</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="s-form-baslik">
+  <h2 id="s-form-baslik">{% if duzenlenen %}Sayfayı düzenle: {{ duzenlenen.baslik }}{% else %}Yeni sayfa ekle{% endif %}</h2>
+  <form method="post" action="/dj/sayfalar" class="form dogrula">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="{% if duzenlenen %}guncelle{% else %}ekle{% endif %}">
+    <input type="hidden" name="id" value="{% if duzenlenen %}{{ duzenlenen.id }}{% else %}0{% endif %}">
+    <div class="alan">
+      <label for="s-baslik">Sayfa başlığı</label>
+      <input id="s-baslik" name="baslik" type="text" required maxlength="120" value="{% if duzenlenen %}{{ duzenlenen.baslik }}{% endif %}">
+    </div>
+    <div class="alan">
+      <label for="s-slug">Adres eki (boş bırakırsan başlıktan üretilir)</label>
+      <input id="s-slug" name="slug" type="text" maxlength="60" value="{% if duzenlenen %}{{ duzenlenen.slug }}{% endif %}">
+    </div>
+    <div class="alan">
+      <label for="s-icerik">İçerik</label>
+      <textarea id="s-icerik" name="icerik" rows="12">{% if duzenlenen %}{{ duzenlenen.icerik|default:"" }}{% endif %}</textarea>
+    </div>
+    <div class="alan">
+      <label for="s-sira">Menü sırası</label>
+      <input id="s-sira" name="sira" type="number" min="0" max="99" value="{% if duzenlenen %}{{ duzenlenen.sira }}{% else %}5{% endif %}">
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="s-menude" name="menude" value="evet"{% if not duzenlenen or duzenlenen.menude %} checked{% endif %}>
+      <label for="s-menude">Ana menüde görünsün</label>
+    </div>
+    <div class="satirli">
+      <button type="button" class="dugme" id="onizle-dugmesi">Önizle</button>
+    </div>
+    <div id="onizleme-alani" tabindex="-1" hidden>
+      <h3>Önizleme</h3>
+      <div class="icerik" id="onizleme-icerik"></div>
+    </div>
+    <button type="submit" class="dugme birincil">{% if duzenlenen %}Değişiklikleri kaydet{% else %}Sayfayı ekle{% endif %}</button>
+    {% if duzenlenen %}
+    <p><a href="/dj/sayfalar">Düzenlemeyi bırak, yeni sayfa formuna dön</a></p>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

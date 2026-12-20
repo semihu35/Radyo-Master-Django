@@ -1,0 +1,68 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<section class="kutu" aria-labelledby="d-ekle-baslik">
+  <h2 id="d-ekle-baslik">{% if duzenlenen %}Duyuruyu düzenle{% else %}Yeni duyuru{% endif %}</h2>
+  <p id="d-ekle-aciklama">
+    Süre dolduğunda duyuru kendiliğinden kaybolur, silmen gerekmez.
+    Açılır pencere seçeneği işaretliyse duyuru siteye girenin karşısına çıkar;
+    kapatan kişi o duyuruyu bir daha görmez.
+  </p>
+  <form method="post" action="/dj/duyurular" class="form dogrula" aria-describedby="d-ekle-aciklama">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="{% if duzenlenen %}guncelle{% else %}ekle{% endif %}">
+    <input type="hidden" name="id" value="{% if duzenlenen %}{{ duzenlenen.id }}{% else %}0{% endif %}">
+    <div class="alan">
+      <label for="d-baslik">Duyuru başlığı</label>
+      <input id="d-baslik" name="baslik" type="text" required maxlength="120" value="{% if duzenlenen %}{{ duzenlenen.baslik }}{% endif %}">
+    </div>
+    <div class="alan">
+      <label for="d-metin">Duyuru metni</label>
+      <textarea id="d-metin" name="metin" rows="5" required maxlength="1000">{% if duzenlenen %}{{ duzenlenen.metin }}{% endif %}</textarea>
+    </div>
+    <div class="alan">
+      <label for="d-sure">Ne kadar süre yayında kalsın</label>
+      <select id="d-sure" name="sure">
+        {% for deger, ad in sureler %}<option value="{{ deger }}"{% if deger == secili_sure %} selected{% endif %}>{{ ad }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="d-pencere" name="pencere" value="evet"{% if not duzenlenen or duzenlenen.pencere %} checked{% endif %}>
+      <label for="d-pencere">Açılır pencere olarak göster</label>
+    </div>
+    <button type="submit" class="dugme birincil">{% if duzenlenen %}Değişiklikleri kaydet{% else %}Duyuruyu yayınla{% endif %}</button>
+  </form>
+</section>
+
+<section class="kutu" aria-labelledby="d-liste-baslik">
+  <h2 id="d-liste-baslik">Duyurular</h2>
+  {% if not duyurular %}
+  <p>Henüz duyuru yok.</p>
+  {% else %}
+  <ul class="ozet-liste">
+    {% for d in duyurular %}
+    <li>
+      <h3>{{ d.baslik }}</h3>
+      <p>{{ d.metin|br }}</p>
+      <p class="ipucu">
+        {{ d.olusturma|tarih }}.
+        {% if d.bitis %}Bitiş: {{ d.bitis|tarih }}{% if d.bitis < simdi %}, süresi doldu, sitede görünmüyor{% endif %}{% else %}Süresiz.{% endif %}
+        {% if d.pencere %} Açılır pencere olarak gösteriliyor.{% endif %}
+      </p>
+      <form method="get" action="/dj/duyurular" class="gezinme-formu">
+        <input type="hidden" name="duzenle" value="{{ d.id }}">
+        <button type="submit" class="dugme">Düzenle: {{ d.baslik }}</button>
+      </form>
+      <form method="post" action="/dj/duyurular" class="ajax-islem" data-kapsayici="li" data-sor="Bu duyuruyu silmek istediğine emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="duyurular">
+        <input type="hidden" name="islem" value="sil">
+        <input type="hidden" name="id" value="{{ d.id }}">
+        <button type="submit" class="dugme tehlike">Sil: {{ d.baslik }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

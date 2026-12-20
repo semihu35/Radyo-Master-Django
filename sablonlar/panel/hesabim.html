@@ -1,0 +1,70 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<section class="kutu" aria-labelledby="h-baslik">
+  <h2 id="h-baslik">Hesap bilgilerin</h2>
+  <ul class="ozet-liste">
+    <li>Ad soyad: {{ request.user.ad_soyad }}</li>
+    <li>Kullanıcı adı: {{ request.user.kullanici_adi }}</li>
+    <li>Rol: {{ rol_metni }}</li>
+    <li>{{ ozet }}</li>
+  </ul>
+</section>
+
+<section class="kutu" aria-labelledby="t-baslik">
+  <h2 id="t-baslik">Yayıncı bilgilerin</h2>
+  <p id="t-aciklama">Burada yazdıkların, sitedeki Yayıncılarımız sayfasında görünür. Kutucuğu işaretlemezsen hiç görünmezsin.</p>
+  <form method="post" action="/dj/hesabim" class="form" aria-describedby="t-aciklama">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="tanitim">
+    <div class="alan">
+      <label for="t-sahne">Yayıncı adın</label>
+      <input id="t-sahne" name="sahne_adi" type="text" maxlength="80" value="{{ request.user.sahne_adi|default:'' }}">
+      <p class="ipucu">Boş bırakırsan ad soyadın kullanılır. Canlı yayındayken sitede bu ad görünür. Yayın akışına program eklerken de aynı adı seçersen programların sayfanda listelenir.</p>
+    </div>
+    <div class="alan">
+      <label for="t-tanitim">Kendini tanıt</label>
+      <textarea id="t-tanitim" name="tanitim" rows="5" maxlength="1000">{{ request.user.tanitim|default:'' }}</textarea>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="t-kadro" name="kadroda" value="evet"{% if request.user.kadroda %} checked{% endif %}>
+      <label for="t-kadro">Yayıncılarımız sayfasında görüneyim</label>
+    </div>
+    <button type="submit" class="dugme birincil">Yayıncı bilgilerini kaydet</button>
+  </form>
+</section>
+
+<section class="kutu" aria-labelledby="e-baslik">
+  <h2 id="e-baslik">E-posta adresin</h2>
+  <form method="post" action="/dj/hesabim" class="form">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="eposta">
+    <div class="alan">
+      <label for="e-adres">E-posta adresin</label>
+      <input id="e-adres" name="eposta" type="email" maxlength="120" value="{{ request.user.eposta|default:'' }}" autocomplete="email">
+      <p class="ipucu">Yönetici hesaplarında, panele yeni bir tarayıcıdan girildiğinde uyarı bu adrese gelir. Başka kimse görmez.</p>
+    </div>
+    <button type="submit" class="dugme birincil">E-posta adresini kaydet</button>
+  </form>
+</section>
+
+<section class="kutu" aria-labelledby="s-baslik">
+  <h2 id="s-baslik">Şifreni değiştir</h2>
+  <form method="post" action="/dj/hesabim" class="form dogrula">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="s-eski">Şu anki şifren</label>
+      <input id="s-eski" name="eski_sifre" type="password" required autocomplete="current-password">
+    </div>
+    <div class="alan">
+      <label for="s-yeni">Yeni şifren</label>
+      <input id="s-yeni" name="yeni_sifre" type="password" required minlength="8" autocomplete="new-password">
+      <p class="ipucu">En az 8 karakter.</p>
+    </div>
+    <div class="alan">
+      <label for="s-tekrar">Yeni şifren tekrar</label>
+      <input id="s-tekrar" name="yeni_sifre_tekrar" type="password" required minlength="8" autocomplete="new-password">
+    </div>
+    <button type="submit" class="dugme birincil">Şifreyi değiştir</button>
+  </form>
+</section>
+{% endblock %}

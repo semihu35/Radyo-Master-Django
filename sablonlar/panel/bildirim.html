@@ -1,0 +1,55 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if onay %}
+<section class="kutu" aria-labelledby="onay-baslik">
+  <h2 id="onay-baslik" tabindex="-1">Bu bildirim {{ sayi }} aboneye gidecek. Emin misin?</h2>
+  <ul class="ozet-liste">
+    <li>Başlık: {{ baslik }}</li>
+    <li>Metin: {{ metin }}</li>
+  </ul>
+  <p>Gönderilen bildirim geri alınamaz.</p>
+  <div class="satirli">
+    <form method="post" action="/dj/bildirim">
+      {% csrf_token %}
+      <input type="hidden" name="adim" value="gonder">
+      <input type="hidden" name="baslik" value="{{ baslik }}">
+      <input type="hidden" name="metin" value="{{ metin }}">
+      <button type="submit" class="dugme birincil">Evet, {{ sayi }} aboneye gönder</button>
+    </form>
+    <form method="get" action="/dj/bildirim" class="gezinme-formu">
+      <button type="submit" class="dugme">Vazgeç</button>
+    </form>
+  </div>
+</section>
+{% else %}
+<p>Şu an {{ sayi }} abone var. Buradan yazdığın bildirim, sitenin ana sayfasından bildirimlere abone olan herkese gider. Göndermeden önce kaç kişiye gideceği sorulur.</p>
+<section class="kutu" aria-labelledby="yeni-baslik">
+  <h2 id="yeni-baslik">Yeni bildirim</h2>
+  <form method="post" action="/dj/bildirim" class="form dogrula">
+    {% csrf_token %}
+    <input type="hidden" name="adim" value="onay">
+    <div class="alan">
+      <label for="b-baslik">Bildirim başlığı (zorunlu)</label>
+      <input id="b-baslik" name="baslik" type="text" required maxlength="80">
+    </div>
+    <div class="alan">
+      <label for="b-metin">Bildirim metni (zorunlu)</label>
+      <textarea id="b-metin" name="metin" rows="3" required maxlength="240"></textarea>
+      <p class="ipucu">En fazla 240 karakter. Bildirime dokunan kişi sitenin ana sayfasına gelir.</p>
+    </div>
+    <button type="submit" class="dugme birincil">Devam et</button>
+  </form>
+</section>
+<section class="kutu" aria-labelledby="gecmis-baslik">
+  <h2 id="gecmis-baslik">Gönderim geçmişi</h2>
+  {% if not gecmis %}<p>Henüz elle bildirim gönderilmedi.</p>{% else %}
+  <ul class="ozet-liste">
+    {% for g in gecmis %}<li>
+      <h3>{{ g.baslik }}</h3>
+      <p>{{ g.metin }}</p>
+      <p class="ipucu">{{ g.tarih|tarih }}. Gönderen: {{ g.gonderen }}. {{ g.abone_sayisi }} aboneye gönderildi, {{ g.basarili }} tanesine ulaştı.</p>
+    </li>{% endfor %}
+  </ul>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

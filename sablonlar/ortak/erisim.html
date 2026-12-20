@@ -1,0 +1,27 @@
+{% with araclar=erisim_araclari %}{% if araclar %}<div class="erisim">
+  <div class="sarmal">
+    <button type="button" class="dugme" id="erisim-dugmesi" aria-expanded="false" aria-controls="erisim-paneli" hidden>Erişilebilirlik araçları</button>
+    <div class="erisim-paneli kutu" id="erisim-paneli" role="region" aria-labelledby="erisim-baslik" hidden>
+      <h2 id="erisim-baslik" tabindex="-1">Erişilebilirlik araçları</h2>
+      <p class="ipucu">Seçtiğin ayarlar bu tarayıcıda hatırlanır. Kapatmak için Escape tuşuna bas.</p>
+      <div class="dugmeler" role="group" aria-labelledby="erisim-baslik">
+      {% for a in araclar %}{% if a.kod == 'buyut' %}
+        <button type="button" class="dugme" data-arac="buyut">Yazıyı büyüt</button>{% elif a.kod == 'kucult' %}
+        <button type="button" class="dugme" data-arac="kucult">Yazıyı küçült</button>{% elif a.kod == 'kontrast' %}
+        <button type="button" class="dugme" data-arac="kontrast" aria-pressed="false">Yüksek kontrast</button>{% elif a.kod == 'tema' %}
+        <button type="button" class="dugme" data-arac="tema" data-tema="acik" aria-pressed="false">Açık tema</button>
+        <button type="button" class="dugme" data-arac="tema" data-tema="koyu" aria-pressed="false">Koyu tema</button>
+        <button type="button" class="dugme" data-arac="tema" data-tema="sistem" aria-pressed="true">Sistem teması</button>{% elif a.kod == 'satir' %}
+        <button type="button" class="dugme" data-arac="satir" aria-pressed="false">Satır aralığını artır</button>{% elif a.kod == 'harf' %}
+        <button type="button" class="dugme" data-arac="harf" aria-pressed="false">Harf aralığını artır</button>{% elif a.kod == 'odak' %}
+        <button type="button" class="dugme" data-arac="odak" aria-pressed="false">Belirgin odak çerçevesi</button>{% elif a.kod == 'baglanti' %}
+        <button type="button" class="dugme" data-arac="baglanti" aria-pressed="false">Bağlantıları vurgula</button>{% elif a.kod == 'hareket' %}
+        <button type="button" class="dugme" data-arac="hareket" aria-pressed="false">Hareketleri durdur</button>{% elif a.kod == 'disleksi' %}
+        <button type="button" class="dugme" data-arac="disleksi" aria-pressed="false">Disleksi yazı tipi</button>{% elif a.kod == 'sifirla' %}
+        <button type="button" class="dugme tehlike" data-arac="sifirla">Hepsini sıfırla</button>{% endif %}{% endfor %}
+      </div>
+      <p role="status" aria-live="polite" id="erisim-durum"></p>
+      <button type="button" class="dugme" id="erisim-kapat">Erişilebilirlik araçlarını kapat</button>
+    </div>
+  </div>
+</div>{% endif %}{% endwith %}

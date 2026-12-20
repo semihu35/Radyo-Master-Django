@@ -1,0 +1,91 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>DJ başvurusu</h1>
+{% include "ortak/bildirimler.html" %}
+
+<section class="kutu" aria-labelledby="davet-baslik">
+  <h2 id="davet-baslik">{{ site_ad_ham }} ekibine katılmak ister misin?</h2>
+  {% if basvuru_metni %}
+    <p>{{ basvuru_metni|br }}</p>
+  {% else %}
+  <p>
+    Mikrofonun karşısına geçmek, kendi programını yapmak, sevdiğin müziği kendi anlatımınla
+    paylaşmak istiyorsan doğru yerdesin. Pahalı ekipman ya da yıllarca stüdyo geçmişi aramıyoruz.
+    Düzenli olarak yayına çıkabilen, dinleyiciye saygı gösteren ve yaptığı işi seven birini arıyoruz.
+  </p>
+  <p>
+    Sohbet ağırlıklı programlar, tematik müzik saatleri, istek kuşakları, gece kuşağı, spor,
+    kitap, teknoloji, ne düşünüyorsan anlat. Ekipman ve yayın programı konusunda tecrüben yoksa
+    sorun değil, formda bunu belirt. Kurulumdan yayına çıkmaya kadar birlikte hallederiz.
+  </p>
+  <p>Formu doldur, biz e-posta ile dönelim.</p>
+  {% endif %}
+</section>
+
+{% if not basvuru_acik %}
+<p>Başvurular şu anda kapalı. Yeniden açıldığında burada duyuracağız.</p>
+{% else %}
+<section class="kutu" aria-labelledby="basvuru-form-baslik">
+  <h2 id="basvuru-form-baslik">Başvuru formu</h2>
+  <form method="post" action="/dj-basvuru" class="form dogrula">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="b-ad">Adınız ve soyadınız (zorunlu)</label>
+      <input id="b-ad" name="ad_soyad" type="text" required autocomplete="name" maxlength="80">
+    </div>
+    <div class="alan">
+      <label for="b-eposta">E-posta adresiniz (zorunlu)</label>
+      <input id="b-eposta" name="eposta" type="email" required autocomplete="email" maxlength="120">
+    </div>
+    <div class="alan">
+      <label for="b-telefon">Telefon numaranız (isteğe bağlı)</label>
+      <input id="b-telefon" name="telefon" type="tel" autocomplete="tel" maxlength="30">
+    </div>
+    <div class="alan">
+      <label for="b-yas">Yaşınız (zorunlu)</label>
+      <input id="b-yas" name="yas" type="number" min="13" max="99" required>
+    </div>
+    <div class="alan">
+      <label for="b-tur">Nasıl bir program yapmak istiyorsunuz? (zorunlu)</label>
+      <input id="b-tur" name="program_turu" type="text" required maxlength="200">
+      <p class="ipucu">Örnek: sohbet ağırlıklı gece kuşağı, Türkçe rock saati, istek programı.</p>
+    </div>
+
+    <fieldset class="alan" data-en-az-bir="1">
+      <legend>Hangi günler yayın yapabilirsiniz? (en az bir gün seçin)</legend>
+      {% for no, ad in gun_listesi %}
+      <div class="onay">
+        <input type="checkbox" id="gun-{{ no }}" name="gunler" value="{{ no }}">
+        <label for="gun-{{ no }}">{{ ad }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="alan">
+      <legend>Hangi yayın programlarını kullanabiliyorsunuz? (birden çok seçebilirsiniz)</legend>
+      {% for program in yayin_programlari %}
+      <div class="onay">
+        <input type="checkbox" id="prg-{{ forloop.counter0 }}" name="programlar" value="{{ program }}">
+        <label for="prg-{{ forloop.counter0 }}">{{ program }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+
+    <div class="alan">
+      <label for="b-seviye">Yayıncılık tecrübeniz</label>
+      <select id="b-seviye" name="seviye">
+        {% for s in seviyeler %}<option value="{{ s }}">{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="alan">
+      <label for="b-mesaj">Eklemek istedikleriniz (isteğe bağlı)</label>
+      <textarea id="b-mesaj" name="mesaj" rows="5" maxlength="1500"></textarea>
+    </div>
+
+    <button type="submit" class="dugme birincil">Başvuruyu gönder</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

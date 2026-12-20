@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Radyo Master Django sunucu komutları
+# Tasarım ve kodlama: Semih Uzunoğlu
+set -euo pipefail
+
+KOK="/opt/radyo-master"
+KOD="$KOK/kod"
+SANAL="$KOK/venv"
+ORTAM="/etc/radyo-master/ortam"
+KULLANICI="radyo"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Bu komut root olarak çalıştırılmalı. Başına sudo ekleyip tekrar dene." >&2
+    exit 1
+fi
+
+django() {
+    (cd "$KOD" && runuser -u "$KULLANICI" -- "$SANAL/bin/python" manage.py "$@")
+}
+
+yardim() {
+    cat <<'YAZI'
+Kullanım: radyo-master KOMUT
+
+Komutlar:
+  sifre KULLANICI_ADI   Bir hesabın şifresini sıfırlar (yönetici dahil). Yeni şifre sorulur.
+  yedek                 Hemen bir yedek alır. Yedekler /var/lib/radyo-master/yedekler klasöründe durur.
+  guncelle              Önce yedek alır, sonra en son sürümü kurar.
+  guncelle DOSYA.zip    Önce yedek alır, sonra verilen zip dosyasındaki sürümü kurar.
+  ssl                   SSL sertifikasını alır ya da yeniden dener.
+  durum                 Servislerin çalışıp çalışmadığını gösterir.
+  yeniden-baslat        Bütün servisleri yeniden başlatır.
+  kayitlar              Uygulamanın son kayıt satırlarını gösterir.
+  yardim                Bu yazıyı gösterir.
+YAZI
+}
+
+komut="${1:-yardim}"
+shift || true
+
+case "$komut" in
+    sifre)
+        if [ -z "${1:-}" ]; then
+            echo "Kullanıcı adını da yaz. Örnek: radyo-master sifre yonetici" >&2
+            exit 1
+        fi
+        django sifre_sifirla "$1"
+        ;;
+    yedek)
+        django yedek_al --neden elle
+        ;;
+    guncelle)
+        exec bash "$KOD/kurulum/guncelle.sh" "$@"
+        ;;
+    ssl)
+        ALANLAR="$(grep -E '^RM_ALAN_ADLARI=' "$ORTAM" | cut -d= -f2- | tr ',' ' ')"
+        read -r -p "Sertifika uyarıları için e-posta adresi: " EPOSTA
+        echo "Let's Encrypt kullanım koşulları: https://letsencrypt.org/repository/"
+        read -r -p "Koşulları kabul ediyor musun? (e/h): " CEVAP
+        case "${CEVAP,,}" in e|evet) ;; *) echo "SSL kurulmadı."; exit 0 ;; esac
+        ARGUMANLAR=()
+        for alan in $ALANLAR; do ARGUMANLAR+=(-d "$alan"); done
+        certbot --nginx "${ARGUMANLAR[@]}" --non-interactive --agree-tos -m "$EPOSTA" --redirect
+        sed -i 's/^RM_HTTPS=.*/RM_HTTPS=1/' "$ORTAM"
+        systemctl restart radyo-master-web.service
+        echo "SSL kuruldu, site https ile açılıyor."
+        ;;
+    durum)
+        systemctl --no-pager status radyo-master-web.service radyo-master-isci.service radyo-master-zamanlayici.timer nginx postgresql redis-server | grep -E '●|Active:' || true
+        ;;
+    yeniden-baslat)
+        systemctl restart radyo-master-web.service radyo-master-isci.service
+        systemctl reload nginx
+        echo "Servisler yeniden başlatıldı."
+        ;;
+    kayitlar)
+        journalctl -u radyo-master-web.service -u radyo-master-isci.service -u radyo-master-zamanlayici.service -n 80 --no-pager
+        ;;
+    yardim|-h|--help)
+        yardim
+        ;;
+    *)
+        echo "Bilinmeyen komut: $komut" >&2
+        yardim
+        exit 1
+        ;;
+esac

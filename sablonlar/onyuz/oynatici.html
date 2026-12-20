@@ -1,0 +1,25 @@
+<section class="kutu oynatici" aria-labelledby="oynatici-baslik">
+  <h2 id="oynatici-baslik">Canlı yayın</h2>
+  <audio id="yayin-sesi" preload="none" data-adres="{{ yayin_url }}" data-radyo="{{ site_adi }}" data-simge="{{ medya_simgesi }}">Tarayıcın ses çalmayı desteklemiyor.</audio>
+  <div class="dugmeler" role="group" aria-label="Yayın oynatıcı düğmeleri">
+    <button type="button" class="dugme birincil" id="dugme-oynat">Oynat</button>
+    <button type="button" class="dugme" id="dugme-duraklat">Duraklat</button>
+    <button type="button" class="dugme" id="dugme-durdur">Durdur</button>
+    <button type="button" class="dugme" id="dugme-ses-artir">Sesi artır</button>
+    <button type="button" class="dugme" id="dugme-ses-azalt">Sesi azalt</button>
+  </div>
+  <p class="oynatici-durum" role="status" aria-live="polite" id="oynatici-durum">Yayın durduruldu.</p>
+  {% if yayin_url %}
+  <h3 id="liste-baslik">Kendi oynatıcınla dinle</h3>
+  <div class="dugmeler" role="group" aria-labelledby="liste-baslik">
+    <form method="get" action="/api/calma-listesi" class="gezinme-formu">
+      <input type="hidden" name="tur" value="pls">
+      <button type="submit" class="dugme">PLS dosyasını indir</button>
+    </form>
+    <form method="get" action="/api/calma-listesi" class="gezinme-formu">
+      <input type="hidden" name="tur" value="m3u">
+      <button type="submit" class="dugme">M3U dosyasını indir</button>
+    </form>
+  </div>
+  {% endif %}
+</section>

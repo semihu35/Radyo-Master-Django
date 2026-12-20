@@ -1,0 +1,433 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>Bütün ayarlar tek formda. Sekmeler arasında geçiş yapıp en sondaki Kaydet düğmesine bastığında hepsi birden kaydedilir.</p>
+
+<div class="sekmeler" role="tablist" aria-label="Ayar bölümleri" id="ayar-sekmeleri" hidden>
+  {% for anahtar, ad in sekmeler %}
+  <button type="button" class="dugme sekme-dugmesi" role="tab" id="sekme-{{ anahtar }}"
+          aria-controls="bolum-{{ anahtar }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+    {{ ad }}
+  </button>
+  {% endfor %}
+</div>
+
+<form method="post" action="/dj/ayarlar" class="form dogrula" enctype="multipart/form-data">
+  {% csrf_token %}
+
+  <section class="kutu sekme-bolumu" id="bolum-genel" role="tabpanel" aria-labelledby="sekme-genel" tabindex="-1">
+    <h2>Genel</h2>
+    <div class="alan">
+      <label for="a-site-adi">Site adı</label>
+      <input id="a-site-adi" name="site_adi" type="text" required maxlength="80" value="{{ a.site_adi }}">
+    </div>
+    <div class="alan">
+      <label for="a-site-basligi">Site başlığı</label>
+      <input id="a-site-basligi" name="site_basligi" type="text" maxlength="140" value="{{ a.site_basligi }}">
+    </div>
+    <div class="alan">
+      <label for="a-aciklama">Site açıklaması</label>
+      <textarea id="a-aciklama" name="site_aciklamasi" rows="3" maxlength="300">{{ a.site_aciklamasi }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-alt">Alt bilgi yazısı</label>
+      <input id="a-alt" name="alt_bilgi" type="text" maxlength="200" value="{{ a.alt_bilgi }}">
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-basvuru-acik" name="basvuru_acik" value="evet"{% if acik.basvuru_acik %} checked{% endif %}>
+      <label for="a-basvuru-acik">DJ başvuru formu açık olsun</label>
+    </div>
+
+    <h3>Bakım modu</h3>
+    <div class="alan onay">
+      <input type="checkbox" id="a-bakim" name="bakim_modu" value="evet"{% if acik.bakim_modu %} checked{% endif %}>
+      <label for="a-bakim">Bakım modunu aç</label>
+    </div>
+    <div class="alan">
+      <label for="a-bakim-metni">Bakım modundayken görünecek yazı</label>
+      <textarea id="a-bakim-metni" name="bakim_metni" rows="4" maxlength="1000">{{ a.bakim_metni }}</textarea>
+      <p class="ipucu">Açıkken ziyaretçiler yalnızca bu yazıyı görür. Sen ve DJ'ler giriş yaptığınız sürece siteyi normal görürsünüz.</p>
+    </div>
+
+    <h3>Ziyaretçi istatistiği</h3>
+    <div class="alan">
+      <label for="a-istatistik">Takip kodu</label>
+      <textarea id="a-istatistik" name="istatistik_kodu" rows="4" maxlength="4000">{{ a.istatistik_kodu }}</textarea>
+      <p class="ipucu">
+        Google Analytics gibi bir servisten aldığın kodu buraya yapıştır. Boş bırakırsan sayfaya hiçbir şey eklenmez.
+        Kod yalnızca dinleyicilerin gördüğü sayfalara eklenir, panele eklenmez.
+        Bu alan sayfaya doğrudan kod ekler, yalnızca güvendiğin servisin kodunu yapıştır.
+      </p>
+    </div>
+
+    <h3>Site görselleri</h3>
+    <p id="gorsel-aciklama">
+      Görseller sitede yalnızca yüklediğin kadarıyla görünür. Yüklemediğin bir görsel için
+      sayfada hiçbir boşluk, kırık simge ya da fazladan bağlantı oluşmaz.
+      En fazla 2 megabayt, JPG, PNG ya da WEBP. Favicon için ICO da olur.
+    </p>
+    {% for g in gorseller %}
+    <div class="alan gorsel-alani">
+      <label for="gorsel-{{ g.tur }}">{{ g.ad }} yükle</label>
+      <input type="file" id="gorsel-{{ g.tur }}" name="gorsel_{{ g.tur }}"
+             accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon" aria-describedby="gorsel-aciklama gorsel-durum-{{ g.tur }}">
+      <p class="ipucu" id="gorsel-durum-{{ g.tur }}">
+        {% if g.var %}Şu anda yüklü bir {{ g.ad }} var. Yeni dosya seçersen eskisinin yerine geçer.{% else %}Şu anda yüklü {{ g.ad }} yok.{% endif %}{{ g.ek }}
+      </p>
+      {% if g.var %}
+      <button type="submit" class="dugme tehlike" name="gorsel_kaldir" value="{{ g.tur }}" formnovalidate>
+        {{ g.ad }} kaldır
+      </button>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <h3>Saat ayarı</h3>
+    <p id="saat-aciklama">
+      Sitedeki bütün saatler buna göre gösterilir. Önce saat dilimi yöntemini dene.
+      Saatler yanlış görünüyorsa elle ayarlama yöntemini seç ve şu anki tarih ile saati aşağıya yaz.
+    </p>
+    <div class="alan">
+      <label for="a-saat-yontemi">Saat nasıl belirlensin</label>
+      <select id="a-saat-yontemi" name="saat_yontemi" aria-describedby="saat-aciklama">
+        <option value="dilim"{% if saat_yontemi != 'elle' %} selected{% endif %}>Saat dilimine göre</option>
+        <option value="elle"{% if saat_yontemi == 'elle' %} selected{% endif %}>Elle ayarlanan saate göre</option>
+      </select>
+      <p class="ipucu">Şu anda kullanılan fark: {{ fark_metni }}. Sisteme göre şu anki saat: {{ simdi_metni }}.</p>
+    </div>
+
+    <fieldset class="alan">
+      <legend>Elle saat ayarı</legend>
+      <p class="ipucu">Yalnızca yukarıda elle ayarlama seçiliyse kullanılır. Şu anki tarih ve saati yaz.</p>
+      <div class="alan">
+        <label for="a-el-gun">Gün</label>
+        <input id="a-el-gun" name="el_gun" type="number" min="1" max="31" value="{{ el.gun }}">
+      </div>
+      <div class="alan">
+        <label for="a-el-ay">Ay</label>
+        <select id="a-el-ay" name="el_ay">
+          {% for no, ad in aylar %}<option value="{{ no }}"{% if no == el.ay %} selected{% endif %}>{{ ad }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="alan">
+        <label for="a-el-yil">Yıl</label>
+        <input id="a-el-yil" name="el_yil" type="number" min="2024" max="2100" value="{{ el.yil }}">
+      </div>
+      <div class="alan">
+        <label for="a-el-saat">Saat (0 ile 23 arası)</label>
+        <input id="a-el-saat" name="el_saat" type="number" min="0" max="23" value="{{ el.saat }}">
+      </div>
+      <div class="alan">
+        <label for="a-el-dakika">Dakika</label>
+        <input id="a-el-dakika" name="el_dakika" type="number" min="0" max="59" value="{{ el.dakika }}">
+      </div>
+    </fieldset>
+
+    <div class="alan">
+      <label for="a-dilim">Saat dilimi</label>
+      <select id="a-dilim" name="zaman_dilimi">
+        {% for dilim in dilimler %}<option value="{{ dilim }}"{% if dilim == secili_dilim %} selected{% endif %}>{{ dilim }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <h3>Gece yedeği</h3>
+    <div class="alan">
+      <label for="a-yedek-sayisi">Sunucuda kaç yedek saklansın</label>
+      <input id="a-yedek-sayisi" name="yedek_sayisi" type="number" min="1" max="60" value="{{ a.yedek_sayisi }}">
+      <p class="ipucu">Her gece saat 04:00'te veri tabanının ve yüklenen görsellerin yedeği alınır. Sayı dolunca en eski yedek silinir. Ses kaydı tutulmaz, yedekler küçüktür.</p>
+    </div>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-yayin" role="tabpanel" aria-labelledby="sekme-yayin" tabindex="-1">
+    <h2>Yayın</h2>
+    <div class="alan">
+      <label for="a-yayin-url">Yayın adresi</label>
+      <input id="a-yayin-url" name="yayin_url" type="url" maxlength="500" value="{{ a.yayin_url }}">
+      <p class="ipucu">Shoutcast veya Icecast dinleme adresi. Çalma listesi dosyaları da buradan üretilir. Site https ise adres de https olmalı.</p>
+      <p><button type="button" class="dugme" id="yayin-testi">Kayıtlı yayın adresini test et</button></p>
+      <p role="status" aria-live="polite" id="yayin-testi-sonuc"></p>
+      <p class="ipucu">Test, en son kaydedilmiş adrese bakar. Adresi değiştirdiysen önce kaydet.</p>
+    </div>
+    <div class="alan">
+      <label for="a-otodj">Canlı program yokken gösterilecek ad</label>
+      <input id="a-otodj" name="otomatik_dj" type="text" maxlength="60" value="{{ a.otomatik_dj }}">
+    </div>
+    <div class="alan">
+      <label for="a-esneme">Yayın akışı esneme payı (dakika)</label>
+      <input id="a-esneme" name="akis_esnemesi" type="number" min="0" max="120" value="{{ a.akis_esnemesi }}">
+      <p class="ipucu">DJ programından bu kadar erken ya da geç başlasa da aynı program adı kullanılır.</p>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-suan" name="suan_goster" value="evet"{% if acik.suan_goster %} checked{% endif %}>
+      <label for="a-suan">Şu an yayında bölümü sitede görünsün</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-parca" name="parca_goster" value="evet"{% if acik.parca_goster %} checked{% endif %}>
+      <label for="a-parca">Çalan parçanın adı görünsün</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-dinleyici" name="dinleyici_goster" value="evet"{% if acik.dinleyici_goster %} checked{% endif %}>
+      <label for="a-dinleyici">Dinleyici sayısı görünsün</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-takip" name="sunucu_takip" value="evet"{% if acik.sunucu_takip %} checked{% endif %}>
+      <label for="a-takip">Parça adı ve dinleyici sayısı yayın sunucusundan çekilsin</label>
+    </div>
+
+    <h3>Kayıt tutma</h3>
+    <p id="kayit-aciklama">
+      Bu dört özellik varsayılan olarak kapalıdır. Kapalıyken hiç kayıt tutulmaz, menüde ya da
+      panelde hiçbir iz görünmez. Hepsi yayın sunucusundan bilgi alınabilmesine bağlıdır.
+      Yalnızca şarkı adları ve sayılar yazılır. Sesin kendisi hiçbir zaman kaydedilmez.
+    </p>
+    <div class="alan onay">
+      <input type="checkbox" id="a-gecmis" name="gecmis_acik" value="evet"{% if acik.gecmis_acik %} checked{% endif %} aria-describedby="kayit-aciklama">
+      <label for="a-gecmis">Çalınan şarkılar sayfası açık olsun</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-top" name="top_acik" value="evet"{% if acik.top_acik %} checked{% endif %}>
+      <label for="a-top">En çok çalınanlar sayfası açık olsun</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-dinleyici-kayit" name="dinleyici_kayit" value="evet"{% if acik.dinleyici_kayit %} checked{% endif %}>
+      <label for="a-dinleyici-kayit">Dinleyici sayısı saatlik olarak kaydedilsin</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-sunucu-ozet" name="sunucu_ozet" value="evet"{% if acik.sunucu_ozet %} checked{% endif %}>
+      <label for="a-sunucu-ozet">Panelde yayın sunucusu özeti ve uyarısı görünsün</label>
+    </div>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-istekler" role="tabpanel" aria-labelledby="sekme-istekler" tabindex="-1">
+    <h2>İstekler</h2>
+    <div class="alan onay">
+      <input type="checkbox" id="a-istek-acik" name="istek_acik" value="evet"{% if acik.istek_acik %} checked{% endif %}>
+      <label for="a-istek-acik">Şarkı istek formu açık olsun</label>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-istek-yayinda" name="istek_yayinda" value="evet"{% if acik.istek_yayinda %} checked{% endif %}>
+      <label for="a-istek-yayinda">Yalnızca canlı yayın varken açık olsun</label>
+    </div>
+    <div class="alan">
+      <label for="a-istek-sinir">Aynı kişiden istekler arası en az kaç saniye geçsin</label>
+      <input id="a-istek-sinir" name="istek_sinir" type="number" min="0" max="600" value="{{ a.istek_sinir }}">
+    </div>
+    <div class="alan">
+      <label for="a-istek-saklama">Mesajlı istekler kaç gün saklansın</label>
+      <input id="a-istek-saklama" name="istek_saklama_gunu" type="number" min="1" max="90" value="{{ a.istek_saklama_gunu }}">
+      <p class="ipucu">Mesajsız istekler yayın bitince silinir. Bu süreden eski bütün istekler de her saat başı kendiliğinden silinir. En az 1, en fazla 90 gün.</p>
+    </div>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-iletisim" role="tabpanel" aria-labelledby="sekme-iletisim" tabindex="-1">
+    <h2>İletişim</h2>
+    <div class="alan onay">
+      <input type="checkbox" id="a-iletisim-acik" name="iletisim_acik" value="evet"{% if acik.iletisim_acik %} checked{% endif %}>
+      <label for="a-iletisim-acik">İletişim formu açık olsun</label>
+    </div>
+    <p class="ipucu">Form kapalıyken panelde İletişim mesajları bölümü de görünmez. Aşağıya yazdığın bilgiler yine iletişim sayfasında durur. Boş bıraktığın alan hiç görünmez.</p>
+    <div class="alan">
+      <label for="a-il-eposta">İletişim e-posta adresi</label>
+      <input id="a-il-eposta" name="iletisim_eposta" type="email" maxlength="120" value="{{ a.iletisim_eposta }}">
+      <p class="ipucu">İletişim formundan ve DJ başvurusundan gelen bildirim e-postaları da bu adrese gider.</p>
+    </div>
+    <div class="alan">
+      <label for="a-il-telefon">Telefon</label>
+      <input id="a-il-telefon" name="iletisim_telefon" type="tel" maxlength="40" value="{{ a.iletisim_telefon }}">
+    </div>
+    <div class="alan">
+      <label for="a-il-adres">Adres</label>
+      <input id="a-il-adres" name="iletisim_adres" type="text" maxlength="200" value="{{ a.iletisim_adres }}">
+    </div>
+    <div class="alan">
+      <label for="a-facebook">Facebook adresi</label>
+      <input id="a-facebook" name="sosyal_facebook" type="url" maxlength="500" value="{{ a.sosyal_facebook }}">
+    </div>
+    <div class="alan">
+      <label for="a-instagram">Instagram adresi</label>
+      <input id="a-instagram" name="sosyal_instagram" type="url" maxlength="500" value="{{ a.sosyal_instagram }}">
+    </div>
+    <div class="alan">
+      <label for="a-x">X adresi</label>
+      <input id="a-x" name="sosyal_x" type="url" maxlength="500" value="{{ a.sosyal_x }}">
+    </div>
+    <div class="alan">
+      <label for="a-tiktok">TikTok adresi</label>
+      <input id="a-tiktok" name="sosyal_tiktok" type="url" maxlength="500" value="{{ a.sosyal_tiktok }}">
+    </div>
+    <div class="alan">
+      <label for="a-youtube">YouTube adresi</label>
+      <input id="a-youtube" name="sosyal_youtube" type="url" maxlength="500" value="{{ a.sosyal_youtube }}">
+    </div>
+    <div class="alan">
+      <label for="a-telegram">Telegram adresi</label>
+      <input id="a-telegram" name="sosyal_telegram" type="url" maxlength="500" value="{{ a.sosyal_telegram }}">
+    </div>
+    <div class="alan">
+      <label for="a-whatsapp">WhatsApp adresi</label>
+      <input id="a-whatsapp" name="sosyal_whatsapp" type="url" maxlength="500" value="{{ a.sosyal_whatsapp }}">
+    </div>
+
+    <h3>E-posta gönderimi (SMTP)</h3>
+    <p id="smtp-aciklama">
+      Doldurursan site şu e-postaları kendisi gönderir: iletişim formundan gelen mesaj sana, panelden yazdığın yanıt
+      ziyaretçiye, DJ başvurusu sana, kabul ya da ret yanıtı başvurana, yeni bir tarayıcıdan yönetici girişi yapılınca
+      uyarı sana. Boş bırakırsan site yine çalışır, yalnızca e-posta gönderilmez.
+    </p>
+    <div class="alan">
+      <label for="a-smtp-sunucu">SMTP sunucusu</label>
+      <input id="a-smtp-sunucu" name="smtp_sunucu" type="text" maxlength="200" value="{{ a.smtp_sunucu }}" aria-describedby="smtp-aciklama" autocomplete="off">
+      <p class="ipucu">Örnek: smtp.gmail.com, smtp.yandex.com ya da hosting firmanın verdiği adres.</p>
+    </div>
+    <div class="alan">
+      <label for="a-smtp-port">Port</label>
+      <input id="a-smtp-port" name="smtp_port" type="number" min="1" max="65535" value="{{ a.smtp_port }}">
+      <p class="ipucu">Genellikle 587 (STARTTLS) ya da 465 (SSL).</p>
+    </div>
+    <div class="alan">
+      <label for="a-smtp-guvenlik">Güvenli bağlantı türü</label>
+      <select id="a-smtp-guvenlik" name="smtp_guvenlik">
+        <option value="starttls"{% if a.smtp_guvenlik == 'starttls' %} selected{% endif %}>STARTTLS (port 587)</option>
+        <option value="ssl"{% if a.smtp_guvenlik == 'ssl' %} selected{% endif %}>SSL (port 465)</option>
+        <option value="yok"{% if a.smtp_guvenlik == 'yok' %} selected{% endif %}>Şifresiz (önerilmez)</option>
+      </select>
+    </div>
+    <div class="alan">
+      <label for="a-smtp-kullanici">SMTP kullanıcı adı</label>
+      <input id="a-smtp-kullanici" name="smtp_kullanici" type="text" maxlength="200" value="{{ a.smtp_kullanici }}" autocomplete="off">
+    </div>
+    <div class="alan">
+      <label for="a-smtp-sifre">SMTP şifresi</label>
+      <input id="a-smtp-sifre" name="smtp_sifre" type="password" maxlength="500" autocomplete="new-password" aria-describedby="smtp-sifre-durum">
+      <p class="ipucu" id="smtp-sifre-durum">{% if smtp_sifre_var %}Kayıtlı bir şifre var. Değiştirmek istemiyorsan boş bırak.{% else %}Kayıtlı şifre yok.{% endif %} Şifre veri tabanında şifrelenmiş olarak saklanır. Gmail kullanıyorsan normal şifren değil, uygulama şifresi gerekir.</p>
+    </div>
+    {% if smtp_sifre_var %}<div class="alan onay">
+      <input type="checkbox" id="a-smtp-sifre-sil" name="smtp_sifre_sil" value="evet">
+      <label for="a-smtp-sifre-sil">Kayıtlı SMTP şifresini sil</label>
+    </div>{% endif %}
+    <div class="alan">
+      <label for="a-smtp-gonderen">Gönderen e-posta adresi</label>
+      <input id="a-smtp-gonderen" name="smtp_gonderen" type="email" maxlength="120" value="{{ a.smtp_gonderen }}">
+    </div>
+    <div class="alan">
+      <label for="a-smtp-gonderen-adi">Gönderen adı</label>
+      <input id="a-smtp-gonderen-adi" name="smtp_gonderen_adi" type="text" maxlength="80" value="{{ a.smtp_gonderen_adi }}">
+      <p class="ipucu">Boş bırakırsan site adı kullanılır.</p>
+    </div>
+    <p><button type="button" class="dugme" id="smtp-testi">Kayıtlı ayarlarla deneme e-postası gönder</button></p>
+    <p role="status" aria-live="polite" id="smtp-testi-sonuc"></p>
+    <p class="ipucu">Deneme, en son kaydedilmiş ayarları kullanır ve e-postayı Hesabım bölümündeki adresine gönderir. Ayarları değiştirdiysen önce kaydet.</p>
+    <div class="alan">
+      <label for="a-kabul-metni">DJ başvurusu kabul edilince gönderilecek e-posta</label>
+      <textarea id="a-kabul-metni" name="eposta_kabul_metni" rows="5" maxlength="2000">{{ a.eposta_kabul_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-red-metni">DJ başvurusu reddedilince gönderilecek e-posta</label>
+      <textarea id="a-red-metni" name="eposta_red_metni" rows="5" maxlength="2000">{{ a.eposta_red_metni }}</textarea>
+      <p class="ipucu">{ad} yazdığın yere başvuranın adı, {radyo} yazdığın yere site adı gelir.</p>
+    </div>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-yazilar" role="tabpanel" aria-labelledby="sekme-yazilar" tabindex="-1">
+    <h2>Yazılar</h2>
+    <div class="alan">
+      <label for="a-istek-metni">İstek formunun üstündeki yazı</label>
+      <textarea id="a-istek-metni" name="istek_metni" rows="2" maxlength="400">{{ a.istek_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-istek-kapali">İstek formu kapalıyken görünecek yazı</label>
+      <textarea id="a-istek-kapali" name="istek_kapali_metni" rows="3" maxlength="400">{{ a.istek_kapali_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-yayin-yok">Ana sayfada, canlı yayın yokken görünecek yazı</label>
+      <textarea id="a-yayin-yok" name="yayin_yok_metni" rows="3" maxlength="400">{{ a.yayin_yok_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-bos-gun">Yayın akışında, programsız günlerde görünecek yazı</label>
+      <textarea id="a-bos-gun" name="bos_gun_metni" rows="2" maxlength="400">{{ a.bos_gun_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-iletisim-metni">İletişim sayfasının üstündeki yazı</label>
+      <textarea id="a-iletisim-metni" name="iletisim_metni" rows="2" maxlength="400">{{ a.iletisim_metni }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-basvuru-metni">DJ başvuru sayfasındaki davet yazısı</label>
+      <textarea id="a-basvuru-metni" name="basvuru_metni" rows="6" maxlength="1500">{{ a.basvuru_metni }}</textarea>
+      <p class="ipucu">Boş bırakırsan hazır davet yazısı görünür.</p>
+    </div>
+    <div class="alan">
+      <label for="a-hakkimizda">Hakkımızda sayfasının içeriği</label>
+      <textarea id="a-hakkimizda" name="hakkimizda_metni" rows="10" maxlength="4000">{{ a.hakkimizda_metni }}</textarea>
+      <p class="ipucu">Boş bırakırsan Hakkımızda sayfası menüde hiç görünmez. Boş satır yeni paragraf açar, satır başındaki iki diyez ara başlık, tire ve boşluk liste maddesi yapar.</p>
+    </div>
+    <div class="alan">
+      <label for="a-cerez-metni">Çerez bilgilendirme yazısı</label>
+      <textarea id="a-cerez-metni" name="cerez_metni" rows="3" maxlength="400">{{ a.cerez_metni }}</textarea>
+    </div>
+    <div class="alan onay">
+      <input type="checkbox" id="a-cerez" name="cerez_kutusu" value="evet"{% if acik.cerez_kutusu %} checked{% endif %}>
+      <label for="a-cerez">Çerez bilgilendirme kutusu görünsün</label>
+    </div>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-bildirimler" role="tabpanel" aria-labelledby="sekme-bildirimler" tabindex="-1">
+    <h2>Bildirimler</h2>
+    <p>Dinleyiciler ana sayfadaki düğmeyle tarayıcı bildirimlerine abone olur. Bildirimler başka bir servise uğramadan doğrudan bu sunucudan gönderilir. Şu an {{ abone_sayisi }} abone var.</p>
+    {% if not push_hazir %}<p class="mesaj mesaj-hata" role="alert">Bildirim anahtarları sunucuda tanımlı değil, bildirimler çalışmaz. Kurulum belgesindeki bildirim anahtarı bölümüne bak.</p>{% endif %}
+    <div class="alan onay">
+      <input type="checkbox" id="a-push-acik" name="push_acik" value="evet"{% if acik.push_acik %} checked{% endif %}>
+      <label for="a-push-acik">Bildirimler açık olsun</label>
+    </div>
+    <p class="ipucu">Kapalıyken abone olma düğmesi, Hatırlat düğmeleri ve Bildirim gönder bölümü görünmez, hiçbir bildirim gönderilmez.</p>
+    <div class="alan">
+      <label for="a-push-hosgeldin-baslik">Abone olunca gelen bildirimin başlığı</label>
+      <input id="a-push-hosgeldin-baslik" name="push_hosgeldin_baslik" type="text" maxlength="80" value="{{ a.push_hosgeldin_baslik }}">
+    </div>
+    <div class="alan">
+      <label for="a-push-hosgeldin-metin">Abone olunca gelen bildirimin metni</label>
+      <textarea id="a-push-hosgeldin-metin" name="push_hosgeldin_metin" rows="2" maxlength="240">{{ a.push_hosgeldin_metin }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-push-yayin-baslik">Canlı yayın başlayınca gelen bildirimin başlığı</label>
+      <input id="a-push-yayin-baslik" name="push_yayin_baslik" type="text" maxlength="80" value="{{ a.push_yayin_baslik }}">
+    </div>
+    <div class="alan">
+      <label for="a-push-yayin-metin">Canlı yayın başlayınca gelen bildirimin metni</label>
+      <textarea id="a-push-yayin-metin" name="push_yayin_metin" rows="2" maxlength="240">{{ a.push_yayin_metin }}</textarea>
+    </div>
+    <div class="alan">
+      <label for="a-push-hatirlat-dakika">Hatırlatma, program başlamadan kaç dakika önce gelsin</label>
+      <input id="a-push-hatirlat-dakika" name="push_hatirlat_dakika" type="number" min="1" max="120" value="{{ a.push_hatirlat_dakika }}">
+    </div>
+    <div class="alan">
+      <label for="a-push-hatirlat-baslik">Hatırlatma bildiriminin başlığı</label>
+      <input id="a-push-hatirlat-baslik" name="push_hatirlat_baslik" type="text" maxlength="80" value="{{ a.push_hatirlat_baslik }}">
+    </div>
+    <div class="alan">
+      <label for="a-push-hatirlat-metin">Hatırlatma bildiriminin metni</label>
+      <textarea id="a-push-hatirlat-metin" name="push_hatirlat_metin" rows="2" maxlength="240">{{ a.push_hatirlat_metin }}</textarea>
+      <p class="ipucu">Yazılarda {radyo} site adına, {program} program adına, {dj} sunan kişiye, {dakika} kalan dakikaya dönüşür.</p>
+    </div>
+    <p><button type="button" class="dugme" id="push-testi" data-anahtar="{{ vapid_acik }}">Bu tarayıcıya deneme bildirimi gönder</button></p>
+    <p role="status" aria-live="polite" id="push-testi-sonuc"></p>
+    <p class="ipucu">Deneme için bu tarayıcının sitenin ana sayfasından bildirimlere abone olmuş olması gerekir.</p>
+  </section>
+
+  <section class="kutu sekme-bolumu" id="bolum-erisim" role="tabpanel" aria-labelledby="sekme-erisim" tabindex="-1">
+    <h2>Erişilebilirlik</h2>
+    <p>Her sayfanın en altında, alt bilginin altında Erişilebilirlik araçları düğmesi durur. Ziyaretçinin seçtiği ayarlar kendi tarayıcısında hatırlanır. Hangi düğmelerin görüneceğini buradan seçersin. Hepsini kaldırırsan Erişilebilirlik araçları düğmesi hiç görünmez.</p>
+    <fieldset class="alan">
+      <legend>Görünecek araçlar</legend>
+      {% for arac in araclar %}
+      <div class="onay">
+        <input type="checkbox" id="a-erisim-{{ arac.kod }}" name="erisim_{{ arac.kod }}" value="evet"{% if arac.secili %} checked{% endif %}>
+        <label for="a-erisim-{{ arac.kod }}">{{ arac.ad }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+  </section>
+
+  <button type="submit" class="dugme birincil">Ayarları kaydet</button>
+</form>
+{% endblock %}

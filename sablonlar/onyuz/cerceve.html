@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ tam_baslik }}</title>
+<meta name="description" content="{{ sayfa_aciklama }}">
+<script src="{% static 'js/erisim-on.js' %}" nonce="{{ csp_nonce }}"></script>
+<link rel="stylesheet" href="{% static 'css/stil.css' %}">
+{% if favicon %}<link rel="icon" href="{{ favicon }}">
+{% endif %}<link rel="manifest" href="/site.webmanifest">
+{% if paylasim_gorseli %}<meta property="og:image" content="{{ paylasim_gorseli }}">
+{% endif %}<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site_adi }}">
+<meta property="og:title" content="{{ tam_baslik }}">
+<meta property="og:description" content="{{ sayfa_aciklama }}">
+</head>
+<body data-taban="/">
+{% with kutu=kutu_mesaji %}{% if kutu %}<div id="kutu-mesaji" data-metin="{{ kutu }}" hidden></div>
+{% endif %}{% endwith %}<a class="atla" href="#icerik">İçeriğe atla</a>
+<header class="ust">
+  <div class="sarmal">
+    {% if logo %}<img class="site-logosu" src="{{ logo }}" alt="">
+    {% endif %}<p class="ust-ad">{{ site_adi }}</p>
+    <p class="ust-aciklama">{{ site_basligi }}</p>
+    <nav class="menu" aria-label="Ana menü">
+      <button type="button" class="dugme menu-dugmesi" id="menu-dugmesi" aria-expanded="true" aria-controls="menu-listesi" hidden>Menü</button>
+      <ul id="menu-listesi" class="menu-listesi">
+      {% for h in menu %}
+        <li><form method="get" action="{{ h.adres }}" class="gezinme-formu"><button type="submit" class="dugme">{{ h.ad }}</button></form></li>
+      {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="icerik" tabindex="-1">
+<div class="sarmal">
+{% block icerik %}{% endblock %}
+</div>
+</main>
+{% for d in pencereler %}
+<div class="duyuru-ortu" id="duyuru-ortu-{{ d.id }}" data-duyuru="{{ d.id }}" hidden>
+  <div class="duyuru-pencere" role="dialog" aria-modal="true" aria-labelledby="duyuru-pencere-baslik-{{ d.id }}" id="duyuru-pencere-{{ d.id }}">
+    <h2 id="duyuru-pencere-baslik-{{ d.id }}">{{ d.baslik }}</h2>
+    <div class="duyuru-metin">{{ d.metin|br }}</div>
+    <button type="button" class="dugme birincil duyuru-kapat" id="duyuru-kapat-{{ d.id }}">Anladım, kapat</button>
+  </div>
+</div>
+{% endfor %}
+{% if cerez_kutusu %}<div class="cerez-kutusu" id="cerez-kutusu" role="region" aria-label="Çerez bilgilendirmesi" hidden>
+  <p>{{ cerez_metni }}</p>
+  <button type="button" class="dugme" id="cerez-kapat">Anladım</button>
+</div>
+{% endif %}<footer class="alt">
+  <div class="sarmal">
+    <p>{{ alt_bilgi }}</p>
+    {% include "ortak/imza.html" %}
+  </div>
+</footer>
+{% include "ortak/erisim.html" %}
+{% if istek_takip %}<div id="istek-takip" data-anahtar="{{ istek_takip.anahtar }}" data-sarki="{{ istek_takip.sarki }}" hidden></div>
+{% endif %}<div class="gizli-metin" id="genel-duyuru" role="status" aria-live="assertive"></div>
+<script src="{% static 'js/site.js' %}" data-taban="/" nonce="{{ csp_nonce }}"></script>
+{% block betikler %}{% endblock %}
+{% if istatistik_kodu %}{{ istatistik_kodu|safe }}{% endif %}
+</body>
+</html>

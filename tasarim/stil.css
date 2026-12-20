@@ -1,0 +1,330 @@
+/* Radyo Master Django - görünüm kaynağı (Tailwind CSS)
+   Tasarım ve kodlama: Semih Uzunoğlu
+
+   Bu dosya Tailwind'in tek dosyalık derleyicisiyle varliklar/css/stil.css dosyasına derlenir.
+   Kurulum ve güncelleme betiği bunu kendisi yapar, Node gerekmez.
+
+   Görünüm Radyo Master 7.1 ile birebir aynıdır. Sınıf adları da 7.1'deki gibidir:
+   dugme, kutu, alan, ipucu, mesaj... Her sınıfın neye benzediği aşağıda Tailwind
+   yardımcılarıyla yazılıdır; örneğin "dugme" sınıfı "font-semibold min-h-12 border-2
+   rounded-lg" demektir.
+
+   Tailwind'in tarayıcı sıfırlama katmanı (preflight) bilerek yüklenmez; başlıklar, listeler
+   ve paragraflar 7.1'deki gibi tarayıcının kendi boşluklarıyla görünür.
+
+   Renkler ve odak çerçevesi CSS değişkenidir. Tema, yüksek kontrast ve erişilebilirlik
+   araçları yalnızca bu değişkenleri değiştirir. */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+
+@source "../sablonlar";
+@source "../varliklar/js";
+
+@theme inline {
+  --color-murekkep: var(--murekkep);
+  --color-kagit: var(--kagit);
+  --color-yuzey: var(--yuzey);
+  --color-cizgi: var(--cizgi);
+  --color-vurgu: var(--vurgu);
+  --color-vurgu-koyu: var(--vurgu-koyu);
+  --color-uyari: var(--uyari);
+  --color-soluk: var(--soluk);
+  --color-odak: var(--odak);
+  --color-birincil-yazi: var(--birincil-yazi);
+  --font-govde: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-disleksi: "OpenDyslexic", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@font-face {
+  font-family: "OpenDyslexic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../yazitipi/opendyslexic-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../yazitipi/opendyslexic-700.woff2") format("woff2");
+}
+
+/* ---- Renkler: açık tema ---- */
+:root {
+  --murekkep: #10151c;
+  --kagit: #ffffff;
+  --yuzey: #f1f4f8;
+  --cizgi: #b9c1cc;
+  --vurgu: #0f4696;
+  --vurgu-koyu: #0a3271;
+  --uyari: #9c1420;
+  --soluk: #414c59;
+  --odak: #9c1420;
+  --birincil-yazi: #ffffff;
+  --olcu: 68ch;
+  color-scheme: light;
+}
+
+/* ---- Koyu tema: sistem tercihine göre ya da erişilebilirlik araçlarından seçilerek ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="acik"]) {
+    --murekkep: #f4f6f9;
+    --kagit: #0e1218;
+    --yuzey: #1a212b;
+    --cizgi: #4a5765;
+    --vurgu: #9ec2ff;
+    --vurgu-koyu: #c9dcff;
+    --uyari: #ff9aa2;
+    --soluk: #c2ccd8;
+    --odak: #ffd166;
+    --birincil-yazi: #0e1218;
+    color-scheme: dark;
+  }
+}
+:root[data-tema="koyu"] {
+  --murekkep: #f4f6f9;
+  --kagit: #0e1218;
+  --yuzey: #1a212b;
+  --cizgi: #4a5765;
+  --vurgu: #9ec2ff;
+  --vurgu-koyu: #c9dcff;
+  --uyari: #ff9aa2;
+  --soluk: #c2ccd8;
+  --odak: #ffd166;
+  --birincil-yazi: #0e1218;
+  color-scheme: dark;
+}
+
+/* ---- Yüksek kontrast ---- */
+:root.yuksek-kontrast {
+  --murekkep: #000000;
+  --kagit: #ffffff;
+  --yuzey: #ffffff;
+  --cizgi: #000000;
+  --vurgu: #0000c8;
+  --vurgu-koyu: #000066;
+  --uyari: #a00000;
+  --soluk: #000000;
+  --odak: #a00000;
+  --birincil-yazi: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root.yuksek-kontrast:not([data-tema="acik"]) {
+    --murekkep: #ffffff;
+    --kagit: #000000;
+    --yuzey: #000000;
+    --cizgi: #ffffff;
+    --vurgu: #ffff00;
+    --vurgu-koyu: #ffffff;
+    --uyari: #ff8a8a;
+    --soluk: #ffffff;
+    --odak: #ffff00;
+    --birincil-yazi: #000000;
+  }
+}
+:root.yuksek-kontrast[data-tema="koyu"] {
+  --murekkep: #ffffff;
+  --kagit: #000000;
+  --yuzey: #000000;
+  --cizgi: #ffffff;
+  --vurgu: #ffff00;
+  --vurgu-koyu: #ffffff;
+  --uyari: #ff8a8a;
+  --soluk: #ffffff;
+  --odak: #ffff00;
+  --birincil-yazi: #000000;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  /* hidden özelliği her zaman kazanır; sınıflardaki display bunu ezmesin */
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply m-0 bg-kagit text-murekkep font-govde text-[1.125rem] leading-[1.65];
+  }
+  h1, h2, h3 { @apply leading-[1.25] mt-0 mx-0 mb-[0.5em]; }
+  h1 { @apply text-[1.9rem]; }
+  h2 { @apply text-[1.45rem]; }
+  h3 { @apply text-[1.2rem]; }
+  p, li { max-width: var(--olcu); }
+  a { @apply text-vurgu underline-offset-[3px]; }
+  a:hover { @apply text-vurgu-koyu; }
+  :focus-visible { outline: 4px solid var(--odak); outline-offset: 3px; }
+  fieldset { @apply border-2 border-solid border-cizgi rounded-lg pt-3 px-4 pb-4; }
+  legend { @apply font-bold py-0 px-[0.4rem]; }
+}
+
+@layer components {
+  /* İçeriğe atla bağlantısı: ekran dışında durur, odaklanınca sol üstte görünür. */
+  .atla { @apply absolute -left-[9999px] top-0 bg-murekkep text-kagit py-3 px-4 z-10; }
+  .atla:focus { @apply left-0; }
+
+  .sarmal { @apply w-full max-w-[60rem] mx-auto px-4; }
+
+  .ust { @apply border-b-[3px] border-murekkep pt-5 pb-3; border-bottom-style: solid; }
+  .ust-ad { @apply text-[1.6rem] font-bold m-0; }
+  .ust-aciklama { @apply mt-1 mb-0 mx-0 text-soluk; }
+
+  .menu { @apply mt-3; }
+  .menu-listesi { @apply list-none flex flex-wrap gap-[0.6rem] p-0 mt-3 mb-0 mx-0; }
+  .menu-listesi li { @apply m-0 max-w-none; }
+  .menu-dugmesi { @apply text-[1.15rem]; }
+  .gezinme-formu { @apply inline m-0; }
+
+  .gun-kutu h2 { @apply mb-2; }
+  .program-listesi { @apply m-0 pl-[1.4rem]; }
+  .program-listesi li { @apply mb-[0.35rem]; }
+
+  main { @apply pt-6 pb-12; }
+
+  .kutu { @apply border-2 border-solid border-cizgi rounded-[10px] p-5 mt-0 mx-0 mb-6 bg-yuzey; }
+  .oynatici { @apply border-murekkep; }
+
+  .dugmeler { @apply flex flex-wrap gap-3 mt-2 mb-4 mx-0; }
+
+  .dugme {
+    font: inherit;
+    @apply font-semibold min-h-12 py-[0.6rem] px-[1.4rem] border-2 border-solid border-murekkep rounded-lg bg-kagit text-murekkep cursor-pointer;
+  }
+  .dugme:hover { @apply bg-murekkep text-kagit; }
+  .dugme.birincil { @apply bg-vurgu border-vurgu text-birincil-yazi; }
+  .dugme.birincil:hover { @apply bg-vurgu-koyu border-vurgu-koyu; }
+  .dugme.tehlike { @apply border-uyari text-uyari bg-transparent; }
+  .dugme.tehlike:hover { @apply bg-uyari text-kagit; }
+
+  .oynatici-durum { @apply font-semibold mt-0 mx-0 mb-3; }
+
+  .suan-program { @apply text-[1.5rem] font-bold m-0; }
+  .suan-dj, .suan-saat { @apply mt-1 mb-0 mx-0; }
+  .suan-parca { @apply mt-1 mb-0 mx-0 font-semibold; }
+  .suan-dinleyici, .suan-sonraki, .suan-bos { @apply mt-2 mb-0 mx-0 text-soluk; }
+
+  .form { @apply mt-4; }
+  .alan { @apply mb-5; }
+  .alan label { @apply block font-semibold mb-[0.35rem]; }
+  .alan input, .alan textarea, .alan select {
+    font: inherit;
+    @apply w-full max-w-[34rem] py-[0.6rem] px-[0.7rem] border-2 border-solid border-cizgi rounded-lg bg-kagit text-murekkep;
+  }
+  .alan input:focus, .alan textarea:focus, .alan select:focus { @apply border-murekkep; }
+  .ipucu { @apply text-soluk text-[0.95rem] mt-[0.3rem] mb-0 mx-0; }
+  .satirli { @apply flex flex-wrap gap-4 items-end mb-3; }
+
+  .onay { @apply flex items-center gap-[0.6rem] my-[0.4rem] mx-0; }
+  .onay input { @apply w-[1.4rem] h-[1.4rem] max-w-none m-0; }
+  .onay label { @apply m-0 font-medium; }
+
+  .mesaj {
+    @apply border-2 border-solid border-murekkep border-l-[10px] rounded-lg py-[0.85rem] px-4 font-semibold mt-0 mx-0 mb-5;
+    max-width: var(--olcu);
+  }
+  .mesaj-hata { @apply border-uyari; }
+  .mesaj-basari { @apply border-vurgu; }
+
+  .alt { @apply border-t-[3px] border-murekkep pt-5 pb-8 text-soluk; border-top-style: solid; }
+
+  .panel-kimlik { @apply text-soluk my-2 mx-0; }
+  .ozet-liste { @apply list-none p-0; }
+  .ozet-liste li { @apply border-b border-cizgi py-[0.8rem] px-0; border-bottom-style: solid; max-width: var(--olcu); }
+
+  .icerik h2 { @apply mt-6; }
+
+  /* Duyuru penceresi */
+  .duyuru-ortu { @apply fixed inset-0 bg-black/65 flex items-center justify-center p-4 z-50; }
+  .duyuru-pencere {
+    @apply bg-kagit text-murekkep border-[3px] border-solid border-murekkep rounded-xl p-6 max-w-[34rem] w-full max-h-[90vh] overflow-auto;
+  }
+  .duyuru-metin { @apply mb-5; }
+
+  /* Çerez kutusu */
+  .cerez-kutusu {
+    border-top-style: solid; @apply sticky bottom-0 bg-yuzey border-t-[3px] border-murekkep p-4 flex flex-wrap gap-4 items-center justify-between;
+  }
+  .cerez-kutusu p { @apply m-0; }
+
+  /* Ayar sekmeleri */
+  .sekmeler { @apply flex flex-wrap gap-2 mt-0 mx-0 mb-5; }
+  .sekme-dugmesi[aria-selected="true"] { @apply bg-vurgu border-vurgu text-birincil-yazi; }
+  .sekme-bolumu:focus { outline: none; }
+
+  /* DJ yayın ekranı */
+  .istek-kutusu { @apply border-2 border-solid border-cizgi rounded-lg py-3 px-4 mb-3 bg-kagit; }
+  .istek-kutusu summary { @apply font-bold cursor-pointer min-h-10 py-[0.3rem] px-0; }
+  .istek-kutusu[open] summary { @apply mb-2; }
+  .yayinda-rozeti { @apply font-bold mt-0 mx-0 mb-2; }
+
+  /* Site görselleri. Metinle çakışmaz, genişliği ekranı aşmaz, bağlantı değildir. */
+  .site-logosu { @apply block max-w-full max-h-[4.5rem] w-auto h-auto mt-0 mx-0 mb-2; }
+  .site-banner { @apply block max-w-full h-auto mt-0 mx-0 mb-6 rounded-[10px]; }
+  .gorsel-alani input[type="file"] {
+    font: inherit;
+    @apply w-full max-w-[34rem] p-[0.6rem] border-2 border-dashed border-cizgi rounded-lg bg-kagit text-murekkep;
+  }
+
+  /* Ekranda görünmeyen, yalnızca ekran okuyucunun okuduğu yazı */
+  .gizli-metin {
+    @apply absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  /* Erişilebilirlik araçları (alt bilginin altında) */
+  .erisim { @apply pt-0 pb-8; }
+  .erisim-paneli { @apply mt-3; }
+  .erisim-paneli h2 { @apply text-[1.3rem]; }
+}
+
+/* ---- Erişilebilirlik araçlarının sayfaya etkisi ---- */
+:root.genis-satir body,
+:root.genis-satir p,
+:root.genis-satir li { line-height: 2.1; }
+:root.genis-harf body { letter-spacing: 0.08em; word-spacing: 0.16em; }
+:root.belirgin-odak :focus-visible {
+  outline: 6px solid var(--odak);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 10px var(--kagit);
+}
+:root.baglanti-vurgu a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 3px;
+  font-weight: 700;
+  background: var(--yuzey);
+  outline: 2px dashed var(--vurgu);
+  outline-offset: 2px;
+}
+:root.hareketsiz *, :root.hareketsiz *::before, :root.hareketsiz *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:root.disleksi body, :root.disleksi button, :root.disleksi input,
+:root.disleksi textarea, :root.disleksi select { font-family: var(--font-disleksi); }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- Dar ekranlar ---- */
+@media (max-width: 40rem) {
+  body { font-size: 1.06rem; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.3rem; }
+  .sarmal { padding: 0 0.75rem; }
+  .kutu { padding: 1rem; border-radius: 8px; }
+  .dugmeler { gap: 0.6rem; }
+  .dugme { width: 100%; text-align: center; }
+  .menu-listesi { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .gezinme-formu { display: block; }
+  .satirli { flex-direction: column; align-items: stretch; }
+  .satirli form { width: 100%; }
+  .alan input, .alan textarea, .alan select { max-width: 100%; }
+  .cerez-kutusu { flex-direction: column; align-items: stretch; }
+  .duyuru-pencere { padding: 1rem; }
+  .sekmeler { flex-direction: column; align-items: stretch; }
+  .site-logosu { max-height: 3.5rem; }
+}
+@media (min-width: 40.0625rem) {
+  .dugme { width: auto; }
+}

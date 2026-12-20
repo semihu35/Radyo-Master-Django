@@ -1,0 +1,54 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if not smtp_var %}<p>Mesajları panelden yanıtlayabilmek için Site ayarları, İletişim sekmesindeki SMTP bölümünü doldur. O zamana kadar e-posta adresine tıklayarak kendi e-posta programınla yanıt verebilirsin.</p>{% endif %}
+{% if not mesajlar %}
+<p>Henüz mesaj gelmemiş.</p>
+{% else %}
+<ul class="ozet-liste">
+{% for m in mesajlar %}
+  <li>
+    <h2>{{ m.konu }}</h2>
+    <p>Gönderen: {{ m.ad }}, e-posta: <a href="mailto:{{ m.eposta }}">{{ m.eposta }}</a></p>
+    <p>{{ m.mesaj|br }}</p>
+    <p class="ipucu">{{ m.tarih|tarih }} - Durum: {% if m.yanit %}yanıtlandı{% elif m.okundu %}okundu{% else %}bekliyor{% endif %}</p>
+    {% if m.yanit %}<p>Verilen yanıt ({{ m.yanit_tarihi|tarih }}): {{ m.yanit|br }}</p>{% endif %}
+    {% if smtp_var %}
+    <form method="post" action="/dj/mesajlar" class="form dogrula">
+      {% csrf_token %}
+      <input type="hidden" name="islem" value="yanitla">
+      <input type="hidden" name="id" value="{{ m.id }}">
+      <div class="alan">
+        <label for="yanit-{{ m.id }}">{{ m.konu }} için yanıtın (zorunlu)</label>
+        <textarea id="yanit-{{ m.id }}" name="yanit" rows="4" required maxlength="5000"></textarea>
+        <p class="ipucu">Yanıt {{ m.eposta }} adresine e-posta olarak gider.</p>
+      </div>
+      <button type="submit" class="dugme birincil">Yanıtı gönder: {{ m.konu }}</button>
+    </form>
+    {% endif %}
+    <div class="satirli">
+      {% if not m.okundu %}
+      <form method="post" action="/dj/mesajlar" class="ajax-islem" data-kapsayici="li">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="mesajlar">
+        <input type="hidden" name="islem" value="okundu">
+        <input type="hidden" name="id" value="{{ m.id }}">
+        <button type="submit" class="dugme">Okundu işaretle: {{ m.konu }}</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/dj/mesajlar" class="ajax-islem" data-kapsayici="li" data-sor="Bu mesajı silmek istediğine emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="mesajlar">
+        <input type="hidden" name="islem" value="sil">
+        <input type="hidden" name="id" value="{{ m.id }}">
+        <button type="submit" class="dugme tehlike">Sil: {{ m.konu }}</button>
+      </form>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% endif %}
+<form method="get" action="/api/disa-aktar" class="gezinme-formu">
+  <input type="hidden" name="tur" value="mesajlar">
+  <button type="submit" class="dugme">Mesajları CSV olarak indir</button>
+</form>
+{% endblock %}

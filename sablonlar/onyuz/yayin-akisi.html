@@ -1,0 +1,10 @@
+{% extends "onyuz/cerceve.html" %}
+{% block icerik %}
+<h1>Yayın akışı</h1>
+{% include "ortak/bildirimler.html" %}
+<p>Haftalık program listesi gün gün aşağıda. Program olmayan saatlerde {{ otomatik_dj }} çalıyor.</p>
+{% if push_hazir %}<div data-push-anahtar="{{ vapid_acik }}" hidden></div>
+<p class="ipucu" id="hatirlat-aciklama" hidden>Bir programın yanındaki Hatırlat düğmesine basarsan, program başlamadan {{ hatirlat_dakika }} dakika önce bildirim gelir.</p>
+<p role="status" aria-live="polite" id="hatirlat-durum" class="gizli-metin"></p>
+{% endif %}{% for gun in gunler %}<section class="kutu gun-kutu" aria-labelledby="gun-{{ gun.no }}"><h2 id="gun-{{ gun.no }}">{{ gun.ad }}{% if gun.bugun %}, bugün{% endif %}</h2>{% if not gun.programlar %}<p>{{ bos_gun_metni }}</p>{% else %}<ul class="program-listesi">{% for k in gun.programlar %}<li>{{ k.satir }}{% if push_hazir %} <button type="button" class="dugme hatirlat-dugmesi" data-akis="{{ k.id }}" data-ad="{{ gun.ad }} {{ k.baslangic }} {{ k.program }}" hidden>Hatırlat: {{ gun.ad }} {{ k.baslangic }} {{ k.program }}</button>{% endif %}</li>{% endfor %}</ul>{% endif %}</section>{% endfor %}
+{% endblock %}

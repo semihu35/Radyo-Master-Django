@@ -1,0 +1,39 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if kapali %}
+<p>Bu bölüm kapalı. Açmak için Site ayarları, Yayın sekmesindeki dinleyici kaydı kutucuğunu işaretle.</p>
+{% else %}
+<section class="kutu" aria-labelledby="ozet-baslik">
+  <h2 id="ozet-baslik">Özet</h2>
+  <ul class="ozet-liste">
+    <li>Şu an dinleyen: {% if dinleyen is not None %}{{ dinleyen }} kişi{% else %}bilgi alınamadı{% endif %}</li>
+    {% if rekor %}<li>Rekor: {{ rekor.sayi }} kişi, {{ rekor.gun }}, saat {{ rekor.saat }}.</li>{% endif %}
+    <li>Kayıt tutulan gün sayısı: {{ gun_sayisi }}</li>
+  </ul>
+</section>
+
+<section class="kutu" aria-labelledby="bugun-baslik">
+  <h2 id="bugun-baslik">Bugün, saat saat</h2>
+  {% if not bugun %}
+  <p>Bugün için henüz kayıt yok.</p>
+  {% else %}
+  <ul class="ozet-liste">
+    {% for s in bugun %}<li>Saat {{ s.saat }}: ortalama {{ s.ortalama }} kişi, en yüksek {{ s.enyuksek }}.</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="gun-baslik">
+  <h2 id="gun-baslik">Son günler</h2>
+  {% if not gunler %}
+  <p>Henüz günlük kayıt oluşmadı.</p>
+  {% else %}
+  <ul class="ozet-liste">
+    {% for g in gunler %}<li>{{ g.gun }}: ortalama {{ g.ortalama }} kişi, en yüksek {{ g.enyuksek }}.</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

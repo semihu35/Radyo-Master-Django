@@ -1,0 +1,131 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+{% if duzenlenen %}
+<section class="kutu" aria-labelledby="duzenle-baslik">
+  <h2 id="duzenle-baslik">Programı düzenle: {{ duzenlenen.program }}</h2>
+  <form method="post" action="/dj/akis" class="form">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="guncelle">
+    <input type="hidden" name="id" value="{{ duzenlenen.id }}">
+    <div class="alan">
+      <label for="d-gun">Gün</label>
+      <select id="d-gun" name="gun">
+        {% for no, ad in gun_listesi %}<option value="{{ no }}"{% if duzenlenen.gun == no %} selected{% endif %}>{{ ad }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="alan">
+      <label for="d-bas">Başlangıç saati</label>
+      <input id="d-bas" name="baslangic" type="time" required value="{{ d_bas }}">
+    </div>
+    <div class="alan">
+      <label for="d-bit">Bitiş saati</label>
+      <input id="d-bit" name="bitis" type="time" required value="{{ d_bit }}">
+    </div>
+    <div class="alan">
+      <label for="d-program">Program adı</label>
+      <input id="d-program" name="program" type="text" required maxlength="120" value="{{ duzenlenen.program }}">
+    </div>
+    <div class="alan">
+      <label for="d-dj">Sunan kişi</label>
+      <select id="d-dj" name="dj_adi">
+        <option value="">Belirtilmedi</option>
+        {% for kisi in yayincilar %}<option value="{{ kisi }}"{% if duzenlenen.dj_adi == kisi %} selected{% endif %}>{{ kisi }}</option>
+        {% endfor %}
+        {% if d_ek_ad %}<option value="{{ d_ek_ad }}" selected>{{ d_ek_ad }}</option>{% endif %}
+      </select>
+    </div>
+    <button type="submit" class="dugme birincil">Değişiklikleri kaydet</button>
+  </form>
+</section>
+{% endif %}
+<section class="kutu" aria-labelledby="ekle-baslik">
+  <h2 id="ekle-baslik">Yeni program ekle</h2>
+  <p id="ekle-aciklama">
+    Birden çok gün işaretlersen, her gün için ayrı kayıt açılır. Gece yarısını aşan saat
+    aralığı da yazabilirsin, örneğin 23:00 - 01:00.
+  </p>
+  <form method="post" action="/dj/akis" class="form dogrula" aria-describedby="ekle-aciklama">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="ekle">
+    <fieldset class="alan" data-en-az-bir="1">
+      <legend>Günler (en az bir tane seç)</legend>
+      {% for no, ad in gun_listesi %}
+      <div class="onay">
+        <input type="checkbox" id="a-gun-{{ no }}" name="gunler" value="{{ no }}">
+        <label for="a-gun-{{ no }}">{{ ad }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="alan">
+      <label for="a-bas">Başlangıç saati</label>
+      <input id="a-bas" name="baslangic" type="time" required value="20:00">
+    </div>
+    <div class="alan">
+      <label for="a-bit">Bitiş saati</label>
+      <input id="a-bit" name="bitis" type="time" required value="22:00">
+    </div>
+    <div class="alan">
+      <label for="a-program">Program adı</label>
+      <input id="a-program" name="program" type="text" required maxlength="120">
+    </div>
+    <div class="alan">
+      <label for="a-dj">Sunan kişi</label>
+      <select id="a-dj" name="dj_adi">
+        <option value="">Belirtilmedi</option>
+        {% for kisi in yayincilar %}<option value="{{ kisi }}">{{ kisi }}</option>
+        {% endfor %}
+      </select>
+      <p class="ipucu">Listedeki adlar hesaplardan gelir. Yayıncı adını Hesabım bölümünden değiştirebilir.</p>
+    </div>
+    <button type="submit" class="dugme birincil">Programı ekle</button>
+  </form>
+</section>
+
+<section class="kutu" aria-labelledby="liste-baslik">
+  <h2 id="liste-baslik">Kayıtlı programlar</h2>
+  {% if not akis_var %}
+  <p>Henüz program yok.</p>
+  {% else %}{% for gun in gunler %}
+      <h3>{{ gun.ad }}</h3>
+      {% if gun.programlar and silebilir %}
+      <form method="post" action="/dj/akis" class="onay-iste" data-sor="Bu günün bütün programları silinecek. Emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="islem" value="gun_sil">
+        <input type="hidden" name="gun" value="{{ gun.no }}">
+        <button type="submit" class="dugme tehlike">{{ gun.ad }} gününün tüm programlarını sil</button>
+      </form>
+      {% endif %}
+      {% if not gun.programlar %}
+        <p>Bu gün için program yok.</p>
+      {% else %}
+      <ul class="ozet-liste">
+        {% for p in gun.programlar %}
+        <li>
+          <p>{{ p.satir }}</p>
+          {% if p.duzenle %}<form method="get" action="/dj/akis" class="gezinme-formu">
+            <input type="hidden" name="duzenle" value="{{ p.k.id }}">
+            <button type="submit" class="dugme">Düzenle: {{ gun.ad }} {{ p.bas }} {{ p.k.program }}</button>
+          </form>{% endif %}
+          {% if silebilir %}
+          <form method="post" action="/dj/akis" class="onay-iste" data-sor="Bu program bütün günlerden silinecek. Emin misin?">
+            {% csrf_token %}
+            <input type="hidden" name="islem" value="program_sil">
+            <input type="hidden" name="program" value="{{ p.k.program }}">
+            <button type="submit" class="dugme tehlike">{{ p.k.program }} adlı programı bütün günlerden sil</button>
+          </form>
+          <form method="post" action="/dj/akis" class="ajax-islem" data-kapsayici="li" data-sor="Bu programı silmek istediğine emin misin?">
+            {% csrf_token %}
+            <input type="hidden" name="tur" value="akis">
+            <input type="hidden" name="islem" value="sil">
+            <input type="hidden" name="id" value="{{ p.k.id }}">
+            <button type="submit" class="dugme tehlike">Sil: {{ gun.ad }} {{ p.bas }} {{ p.k.program }}</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+  {% endfor %}{% endif %}
+</section>
+{% endblock %}

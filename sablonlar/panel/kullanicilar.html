@@ -1,0 +1,105 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>Yönetici her şeyi yapar. DJ, yayına başladığını bildirdikten sonra istekleri görür ve akışa program ekler. Her DJ'ye aşağıdan ek yetki verebilirsin. Ek yetkiler yayında olmasa da çalışır. Dinleyicilerin üye olmasına gerek yoktur.</p>
+
+<section class="kutu" aria-labelledby="k-ekle-baslik">
+  <h2 id="k-ekle-baslik">Yeni hesap aç</h2>
+  <form method="post" action="/dj/kullanicilar" class="form dogrula">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="ekle">
+    <div class="alan">
+      <label for="k-ad">Ad ve soyad</label>
+      <input id="k-ad" name="ad_soyad" type="text" required maxlength="80">
+    </div>
+    <div class="alan">
+      <label for="k-kadi">Kullanıcı adı</label>
+      <input id="k-kadi" name="kullanici_adi" type="text" required maxlength="40" autocomplete="off">
+    </div>
+    <div class="alan">
+      <label for="k-eposta">E-posta (isteğe bağlı)</label>
+      <input id="k-eposta" name="eposta" type="email" maxlength="120">
+    </div>
+    <div class="alan">
+      <label for="k-sifre">Şifre</label>
+      <input id="k-sifre" name="sifre" type="password" required minlength="8" autocomplete="new-password">
+      <p class="ipucu">En az 8 karakter. Şifreyi DJ'ye kendin ilet.</p>
+    </div>
+    <div class="alan">
+      <label for="k-rol">Rol</label>
+      <select id="k-rol" name="rol">
+        <option value="dj">DJ</option>
+        <option value="yonetici">Yönetici</option>
+      </select>
+    </div>
+    <button type="submit" class="dugme birincil">Hesabı oluştur</button>
+  </form>
+</section>
+
+<section class="kutu" aria-labelledby="k-liste-baslik">
+  <h2 id="k-liste-baslik">Kayıtlı hesaplar</h2>
+  <ul class="ozet-liste">
+  {% for k in kullanicilar %}
+    <li>
+      <h3>{{ k.ad_soyad }}</h3>
+      <p>Kullanıcı adı: {{ k.kullanici_adi }}, rol: {{ k.rol_adi }}</p>
+      <p class="ipucu">
+        Son giriş: {% if k.last_login %}{{ k.last_login|tarih }}{% else %}hiç giriş yapmamış{% endif %}.
+        Yayıncı kadrosunda: {% if k.kadroda %}evet{% else %}hayır{% endif %}.
+      </p>
+      <p>{{ k.ozet }}</p>
+
+      <form method="post" action="/dj/kullanicilar" class="form dogrula">
+        {% csrf_token %}
+        <input type="hidden" name="islem" value="rol">
+        <input type="hidden" name="id" value="{{ k.id }}">
+        <div class="alan">
+          <label for="rol-{{ k.id }}">{{ k.ad_soyad }} için rol</label>
+          <select id="rol-{{ k.id }}" name="rol">
+            {% for deger, ad in roller %}<option value="{{ deger }}"{% if k.rol == deger %} selected{% endif %}>{{ ad }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="dugme">Rolü kaydet: {{ k.ad_soyad }}</button>
+      </form>
+
+      {% if k.rol == 'dj' %}
+      <form method="post" action="/dj/kullanicilar" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="islem" value="yetki">
+        <input type="hidden" name="id" value="{{ k.id }}">
+        <fieldset class="alan">
+          <legend>{{ k.ad_soyad }} için ek yetkiler</legend>
+          {% for kod, ad in ek_yetkiler %}
+          <div class="onay">
+            <input type="checkbox" id="yetki-{{ k.id }}-{{ kod }}" name="yetkiler" value="{{ kod }}"{% if kod in k.ek_yetkiler %} checked{% endif %}>
+            <label for="yetki-{{ k.id }}-{{ kod }}">{{ ad }}</label>
+          </div>
+          {% endfor %}
+          <p class="ipucu">Site ayarları, kullanıcılar, sağlık ve yedek ile başkasının yayınını devralma hiçbir zaman DJ'ye verilemez.</p>
+        </fieldset>
+        <button type="submit" class="dugme">Yetkileri kaydet: {{ k.ad_soyad }}</button>
+      </form>
+      {% endif %}
+
+      <form method="post" action="/dj/kullanicilar" class="form dogrula">
+        {% csrf_token %}
+        <input type="hidden" name="islem" value="sifre">
+        <input type="hidden" name="id" value="{{ k.id }}">
+        <div class="alan">
+          <label for="sifre-{{ k.id }}">{{ k.ad_soyad }} için yeni şifre</label>
+          <input id="sifre-{{ k.id }}" name="sifre" type="password" minlength="8" autocomplete="new-password">
+        </div>
+        <button type="submit" class="dugme">Şifreyi değiştir: {{ k.ad_soyad }}</button>
+      </form>
+
+      <form method="post" action="/dj/kullanicilar" class="onay-iste" data-sor="{{ k.ad_soyad }} adlı hesap silinecek. Emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="islem" value="sil">
+        <input type="hidden" name="id" value="{{ k.id }}">
+        <button type="submit" class="dugme tehlike">Hesabı sil: {{ k.ad_soyad }}</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

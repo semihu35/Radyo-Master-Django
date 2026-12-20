@@ -1,0 +1,1 @@
+<div class="icerik">{% for b in bloklar %}{% if b.tur == 'p' %}<p>{{ b.metin }}</p>{% elif b.tur == 'h2' %}<h2>{{ b.metin }}</h2>{% elif b.tur == 'ul' %}<ul>{% for m in b.maddeler %}<li>{{ m }}</li>{% endfor %}</ul>{% elif b.tur == 'form' %}{% include "ortak/iletisim-form.html" %}{% elif b.tur == 'bilgi' %}{% include "ortak/iletisim-bilgi.html" %}{% endif %}{% endfor %}</div>

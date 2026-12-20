@@ -1,0 +1,67 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>Listede {{ kayit_sayisi }} istek var, bunların {{ bekleyen }} tanesi okunmadı. Aynı şarkıyı birden çok kişi istediyse tek satırda toplanır.{% if kapsam_bu_yayin %} Burada yalnızca şu anki yayında gelen istekler görünür.{% endif %}</p>
+
+<section class="kutu" aria-labelledby="filtre-baslik">
+  <h2 id="filtre-baslik">Listeyi süz</h2>
+  <div class="satirli">
+    {% for deger, ad in filtreler %}
+    <form method="get" action="/dj/istekler" class="gezinme-formu">
+      <input type="hidden" name="filtre" value="{{ deger }}">
+      <button type="submit" class="dugme{% if filtre == deger %} birincil{% endif %}">{{ ad }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% if gruplar %}
+<div class="satirli">
+  <form method="post" action="/dj/istekler">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="tumu_okundu">
+    <button type="submit" class="dugme">Hepsini okundu işaretle</button>
+  </form>
+  <form method="post" action="/dj/istekler" class="onay-iste" data-sor="Okunmuş isteklerin hepsi silinecek. Emin misin?">
+    {% csrf_token %}
+    <input type="hidden" name="islem" value="temizle">
+    <button type="submit" class="dugme tehlike">Okunmuş istekleri sil</button>
+  </form>
+</div>
+<ul class="ozet-liste">
+{% for g in gruplar %}
+  <li>
+    <h2>{{ g.kayit.sarki }}{% if g.adet > 1 %} ({{ g.adet }} kişi istedi){% endif %}</h2>
+    <p>İsteyen{% if g.adet > 1 %}ler{% endif %}: {{ g.isteyenler|birlestir }}</p>
+    {% if g.kayit.mesaj %}
+      <p>Mesaj: {{ g.kayit.mesaj }}</p>
+      <p class="ipucu">Kayıt bilgisi: {{ g.kayit.tarih|tarih }}, bağlantı adresi {{ g.kayit.ip|default:"bilinmiyor" }}. Mesajlı istekler yayın bitince silinmez.</p>
+    {% endif %}
+    <p class="ipucu">{{ g.kayit.tarih|tarih }} - Durum: {{ g.durum }}</p>
+    <div class="satirli">
+      {% if not g.kayit.okundu %}
+      <form method="post" action="/dj/istekler" class="ajax-islem" data-kapsayici="li">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="istekler">
+        <input type="hidden" name="islem" value="okundu">
+        <input type="hidden" name="id" value="{{ g.id_metni }}">
+        <button type="submit" class="dugme">Okundu işaretle: {{ g.kayit.sarki }}</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/dj/istekler" class="ajax-islem" data-kapsayici="li" data-sor="Bu isteği silmek istediğine emin misin?">
+        {% csrf_token %}
+        <input type="hidden" name="tur" value="istekler">
+        <input type="hidden" name="islem" value="sil">
+        <input type="hidden" name="id" value="{{ g.id_metni }}">
+        <button type="submit" class="dugme tehlike">Sil: {{ g.kayit.sarki }}</button>
+      </form>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Henüz istek gelmemiş.</p>
+{% endif %}
+{% if csv_hakki %}<form method="get" action="/api/disa-aktar" class="gezinme-formu">
+  <input type="hidden" name="tur" value="istekler">
+  <button type="submit" class="dugme">İstekleri CSV olarak indir</button>
+</form>{% endif %}
+{% endblock %}

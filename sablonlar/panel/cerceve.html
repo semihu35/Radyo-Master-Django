@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ panel_baslik }} - {{ site_ad_ham }}</title>
+<meta name="robots" content="noindex, nofollow">
+<script src="{% static 'js/erisim-on.js' %}" nonce="{{ csp_nonce }}"></script>
+<link rel="stylesheet" href="{% static 'css/stil.css' %}">
+</head>
+<body class="panel-govde" data-taban="/">
+{% with kutu=kutu_mesaji %}{% if kutu %}<div id="kutu-mesaji" data-metin="{{ kutu }}" hidden></div>
+{% endif %}{% endwith %}<a class="atla" href="#icerik">İçeriğe atla</a>
+{% if ek_atla %}<a class="atla" href="#{{ ek_atla.hedef }}">{{ ek_atla.ad }}</a>
+{% endif %}<header class="ust">
+  <div class="sarmal">
+    <p class="ust-ad">Yönetim paneli</p>
+    <p class="ust-aciklama">{{ site_ad_ham }}</p>
+    <nav class="menu" aria-label="Yönetim menüsü">
+      <button type="button" class="dugme menu-dugmesi" id="menu-dugmesi" aria-expanded="true" aria-controls="menu-listesi" hidden>Menü</button>
+      <ul id="menu-listesi" class="menu-listesi">
+      {% for b in panel_menu %}
+        <li>
+          <form method="get" action="{{ b.adres }}" class="gezinme-formu">
+            <button type="submit" class="dugme">{{ b.ad }}</button>
+          </form>
+        </li>
+      {% endfor %}
+        <li>
+          <form method="get" action="/" class="gezinme-formu">
+            <button type="submit" class="dugme">Siteyi görüntüle</button>
+          </form>
+        </li>
+      </ul>
+    </nav>
+    <p class="panel-kimlik">
+      Giriş yapan: {{ request.user.ad_soyad }},
+      rol: {{ rol_adi }}
+    </p>
+    <form method="post" action="/dj/cikis">
+      {% csrf_token %}
+      <button type="submit" class="dugme">Çıkış yap</button>
+    </form>
+  </div>
+</header>
+<main id="icerik" tabindex="-1">
+<div class="sarmal">
+<h1>{{ panel_baslik }}</h1>
+{% include "ortak/bildirimler.html" %}
+{% block icerik %}{% endblock %}
+</div>
+</main>
+<footer class="alt">
+  <div class="sarmal">{% include "ortak/imza.html" %}</div>
+</footer>
+{% include "ortak/erisim.html" %}
+<script src="{% static 'js/site.js' %}" data-taban="/" nonce="{{ csp_nonce }}"></script>
+<script src="{% static 'js/liste.js' %}" nonce="{{ csp_nonce }}"></script>
+{% for b in ek_betikler %}<script src="{% static b %}" data-taban="/" nonce="{{ csp_nonce }}"></script>
+{% endfor %}</body>
+</html>

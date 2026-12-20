@@ -1,0 +1,20 @@
+{% extends "panel/cerceve.html" %}
+{% block icerik %}
+<p>Kim ne zaman yayına girip çıkmış, son yüz kayıt aşağıda. Burada yalnızca giriş çıkış saatleri tutulur, sesin kaydı tutulmaz.</p>
+{% if not kayitlar %}
+<p>Henüz yayın kaydı yok.</p>
+{% else %}
+<ul class="ozet-liste">
+  {% for k in kayitlar %}
+  <li>
+    <h2>{{ k.program }}</h2>
+    <p>Sunan: {{ k.dj_adi }}</p>
+    <p class="ipucu">
+      Başlangıç: {{ k.baslangic|tarih }}.
+      {% if k.bitis %}Bitiş: {{ k.bitis|tarih }}{% if k.otomatik_kapandi %}, kendiliğinden kapandı{% endif %}{% else %}Hâlâ yayında.{% endif %}
+    </p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

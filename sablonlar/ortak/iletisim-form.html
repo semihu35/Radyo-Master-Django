@@ -1,0 +1,23 @@
+{% if not iletisim_formu_acik %}<p>İletişim formu şu anda kapalı.</p>{% else %}<section class="kutu" aria-labelledby="iletisim-form-baslik">
+  <h2 id="iletisim-form-baslik">İletişim formu</h2>
+  <form method="post" action="/iletisim" class="form dogrula">
+    {% csrf_token %}
+    <div class="alan">
+      <label for="il-ad">Adınız ve soyadınız (zorunlu)</label>
+      <input id="il-ad" name="ad" type="text" required autocomplete="name" maxlength="80">
+    </div>
+    <div class="alan">
+      <label for="il-eposta">E-posta adresiniz (zorunlu)</label>
+      <input id="il-eposta" name="eposta" type="email" required autocomplete="email" maxlength="120">
+    </div>
+    <div class="alan">
+      <label for="il-konu">Konu (zorunlu)</label>
+      <input id="il-konu" name="konu" type="text" required maxlength="120">
+    </div>
+    <div class="alan">
+      <label for="il-mesaj">Mesajınız (zorunlu)</label>
+      <textarea id="il-mesaj" name="mesaj" rows="6" required maxlength="1500"></textarea>
+    </div>
+    <button type="submit" class="dugme birincil">Mesajı gönder</button>
+  </form>
+</section>{% endif %}
