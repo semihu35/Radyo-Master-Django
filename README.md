@@ -129,10 +129,10 @@ Kurulumun iki yolu var. İkisi de aynı betiği çalıştırır ve aynı sonucu 
 Sunucuda şu komutu yapıştırıp Enter'a bas:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
+apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
-Betik dosyaları GitHub'dan kendisi indirir.
+Komut önce curl aracını kurar (çoğu sunucuda zaten vardır), sonra betiği indirip çalıştırır. Betik dosyaları GitHub'dan kendisi indirir.
 
 ### Yol 2: Zip dosyasından kurulum
 
@@ -1191,7 +1191,7 @@ sudo -i
 ```
 
 ```
-curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
+apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
 SSL adımı bu noktada büyük ihtimalle başarısız olur, çünkü dış dünya henüz Ubuntu'ya ulaşamıyor.
