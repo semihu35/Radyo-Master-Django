@@ -1,0 +1,11 @@
+[Unit]
+Description=Radyo Master Django SSL sertifikasını alınana kadar saatte bir dener
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

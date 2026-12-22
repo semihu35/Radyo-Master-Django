@@ -9,9 +9,25 @@ kaldı. 7.1'in bütün özellikleri bu sürümde de var.
 
 - Ubuntu 22.04 ve 24.04 için tek komutla kurulum. Betik PostgreSQL, Redis, Nginx ve SSL
   sertifikasını kendisi kurar, işini bitirince kendini siler.
+- Kurulum önce sunucuyu denetler: işletim sistemi, bellek, boş disk, daha önce kurulum yapılıp
+  yapılmadığı ve web portunu tutan başka bir program olup olmadığı.
+- Evet ya da hayır soruları (Y/n) biçiminde sorulur, Enter varsayılanı seçer. y, yes, e, evet ile
+  n, no, h, hayır kabul edilir.
+- Apache, Lighttpd ya da Caddy bulunursa kaldırılması sorulur, varsayılan evettir.
+- Alan adı yazıldıktan hemen sonra alan adının sunucuyu gösterip göstermediği söylenir. www
+  sorusu varsayılan olarak evettir.
+- Sorular bitince bir özet gösterilir. Bilgiler yanlışsa sorular önceki cevaplar dolu olarak
+  yeniden gelir.
+- Let's Encrypt koşulları kurulum sırasında kendiliğinden kabul edilir. Alan adı henüz sunucuyu
+  göstermiyorsa sertifika saatte bir kendiliğinden denenir, alınınca site https'e geçer.
+- Bellek 2 GB'tan azsa kurulum kendiliğinden takas dosyası açar.
+- Kurulum çıktısı ekran okuyucuyla rahat okunur: her adım "Adım 3 / 10" diye başlar, uyarılar
+  UYARI, hatalar HATA sözcüğüyle başlar.
 - Zip dosyasından ya da GitHub'dan kurulum.
+- radyo-master onar komutu: port çakışmasını, durmuş servisleri, dosya izinlerini, tasarımı,
+  Nginx ayarını ve sertifikayı denetleyip düzeltir.
 - Önce yedek alan, hata olursa eski sürüme dönen tek komutluk güncelleme.
-- Sunucu komutu: şifre sıfırlama, yedek, güncelleme, SSL, servis durumu ve kayıtlar.
+- Sunucu komutu: onarım, şifre sıfırlama, yedek, güncelleme, SSL, servis durumu ve kayıtlar.
 - Panel ve yayıncı girişi tek adreste toplandı. Panel adresi sitenin hiçbir yerinde geçmez. Eski /yonetim adresi
   ve giriş yapmadan açılan panel sayfaları, var olmayan herhangi bir adresle aynı bulunamadı yanıtını verir.
 - Yeni istek DJ ekranına ve panele anında düşer.

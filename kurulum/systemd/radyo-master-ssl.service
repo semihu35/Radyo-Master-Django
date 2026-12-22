@@ -1,0 +1,9 @@
+[Unit]
+Description=Radyo Master Django SSL sertifikasını kendiliğinden alma denemesi
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/radyo-master ssl --otomatik
+TimeoutStartSec=600

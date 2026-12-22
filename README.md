@@ -100,13 +100,17 @@ Farklar şunlar:
 ## 3. Gereken şeyler
 
 - Ubuntu 22.04 ya da 24.04 kurulu, boş bir sunucu (VPS ya da VDS)
-- En az 1 GB bellek ve 10 GB disk. 2 GB bellek daha rahat çalışır.
+- En az 1 GB bellek ve 10 GB disk. Bellek 2 GB'tan azsa kurulum kendisi takas alanı açar.
 - Sunucuya root olarak bağlanabilmek (SSH)
 - Bir alan adı ve bu alan adının sunucunun IP adresini gösteren bir A kaydı
 - Bir yayın adresi: Icecast ya da Shoutcast dinleme adresi
 
 Kurulum betiği şunları kendisi kurar: Python, PostgreSQL, Redis, Nginx ve Let's Encrypt
 sertifika aracı. Elle bir şey kurman gerekmez.
+
+Betik boş bir sunucu için yapıldı. Sunucuda Apache gibi başka bir web sunucusu varsa onu
+kaldırmak için sana sorar. O sunucuda başka bir site yayındaysa o site kapanır. Radyo için ayrı
+bir sunucu kullanmanı öneririm.
 
 Site https ile açılıyorsa yayın adresinin de https olması gerekir. Tarayıcılar https bir
 sayfada http ses akışını çalmaz.
@@ -121,8 +125,10 @@ Kurulumun iki yolu var. İkisi de aynı betiği çalıştırır ve aynı sonucu 
 
 1. Alan adının yönetim panelinden bir A kaydı aç ve sunucunun IP adresini yaz. www ile de
    açılsın istiyorsan www için de aynı kaydı aç.
-2. Kaydın yayılmasını bekle. Genellikle birkaç dakika sürer, bazen bir saati bulur.
-3. Sunucuya root olarak bağlan.
+2. Sunucuya root olarak bağlan.
+
+Kaydın yayılmasını beklemene gerek yok. Kayıt henüz yayılmadıysa kurulum yine biter, site
+önce http ile açılır, sertifikayı sunucu kayıt yayılınca kendisi alır.
 
 ### Yol 1: GitHub'dan kurulum
 
@@ -132,51 +138,88 @@ Sunucuda şu komutu yapıştırıp Enter'a bas:
 apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
-Komut önce curl aracını kurar (çoğu sunucuda zaten vardır), sonra betiği indirip çalıştırır. Betik dosyaları GitHub'dan kendisi indirir.
+Komut önce curl aracını kurar (çoğu sunucuda zaten vardır), sonra betiği indirip çalıştırır.
+Betik dosyaları GitHub'dan kendisi indirir.
 
 ### Yol 2: Zip dosyasından kurulum
 
-Zip dosyasını sunucuya yükle (örneğin /root klasörüne), sonra şu komutları sırayla çalıştır:
+Zip dosyasını sunucuya yükle (örneğin /root klasörüne), sonra şu komutu çalıştır:
 
 ```
-apt-get update && apt-get install -y unzip
-```
-
-```
-cd /root && unzip radyo-master-django-1.0.0.zip && bash radyo-master-django-1.0.0/kurulum/kur.sh
+cd /root && apt-get update && apt-get install -y unzip && unzip -o radyo-master-django-1.0.0.zip && bash radyo-master-django-1.0.0/kurulum/kur.sh
 ```
 
 Bu yolda betik dosyaları zipten açılan klasörden alır, GitHub'a bağlanmaz.
 
+### Evet ya da hayır soruları
+
+Bu sorularda ekranda (Y/n) ya da (y/N) yazar. Büyük harfle yazılan seçenek varsayılandır,
+sadece Enter'a basarsan o seçilir. Evet için y, yes, e ya da evet, hayır için n, no, h ya da
+hayır yazabilirsin. Büyük küçük harf fark etmez. Başka bir şey yazarsan soru yeniden gelir.
+
+### Önce yapılan denetim
+
+Betik soru sormadan önce sunucuya bakar:
+
+- İşletim sisteminin Ubuntu 22.04 ya da 24.04 olup olmadığına bakar. Başka bir sistemse
+  devam edip etmeyeceğini sorar, varsayılan hayırdır.
+- Belleği ve boş diski yazar. Diskte 2 GB'tan az yer varsa durur.
+- Daha önce kurulum yapılmışsa bunu söyler. Bu durumda radyo-master onar ya da radyo-master
+  guncelle komutu daha uygundur. Yine de yeniden kurmak istersen site ayarları, hesaplar ve
+  veriler korunur.
+- 80 ya da 443 portunu Apache, Lighttpd ya da Caddy tutuyorsa ya da bunlardan biri kuruluysa
+  şunu sorar: **Apache kaldırılsın mı? (Y/n)** Enter'a basarsan ya da y yazarsan kurulum
+  başladığında program durdurulur, açılışta başlaması kapatılır ve paketi kaldırılır. n yazarsan
+  betik hiçbir şeyi değiştirmeden durur. Böyle bir program yoksa bu soru hiç çıkmaz.
+- Portu tanımadığı bir program tutuyorsa (örneğin Docker) hangi program olduğunu yazıp durur.
+  O programı kapatıp komutu yeniden çalıştırman gerekir.
+
 ### Betiğin sorduğu sorular
 
-1. **Alan adı:** başına http ya da www koymadan yaz. Örnek: radyom.com
-2. **www de çalışsın mı:** www kaydını açtıysan e yaz, açmadıysan h yaz.
-3. **E-posta adresi:** sertifikanın süresi yaklaşınca uyarı bu adrese gelir. Yönetici hesabının
-   e-posta adresi de bu olur, sonradan panelden değiştirebilirsin.
-4. **Let's Encrypt koşulları:** ücretsiz sertifika için Let's Encrypt'in kullanım koşullarını
-   kabul etmen gerekir. Hayır dersen site şimdilik http ile kurulur, sertifikayı sonra alırsın.
-5. **Radyonun adı:** sitede, sekme adında ve bildirimlerde görünen ad.
-6. **Adın ve soyadın, kullanıcı adın, şifren:** panele bu bilgilerle gireceksin. Şifre en az
-   8 karakter olmalı. Şifreyi yazarken ekranda hiçbir şey görünmez, bu normaldir.
+1. **Alan adı:** örnek radyom.com. Başına http, https ya da www yazsan, sonuna / koysan da
+   betik kendisi temizler. Ardından alan adının bu sunucuyu gösterip göstermediğine bakıp tek
+   cümleyle yazar. Göstermiyorsa da kurulum devam eder.
+2. **www adresi de çalışsın mı? (Y/n):** varsayılan evettir. Evet dersen www adresine de aynı
+   denetim yapılır.
+3. **E-posta adresin:** sertifika uyarıları bu adrese gelir. Yönetici hesabının e-postası da bu
+   olur, sonradan panelden değiştirebilirsin. İçinde @ ve nokta yoksa yeniden sorulur.
+4. **Radyonun adı:** sitede, sekme adında ve bildirimlerde görünen ad.
+5. **Adın ve soyadın:** panelde ve yayında görünen ad.
+6. **Kullanıcı adın:** panele girerken kullanacağın ad. Türkçe karakter (ç, ğ, ı, ö, ş, ü) ya
+   da boşluk yazarsan betik uyarıp yeniden sorar.
+7. **Şifren:** en az 8 karakter. Yazarken ekranda hiçbir şey görünmez, bu normaldir. Doğru
+   yazdığından emin olmak için bir kez daha sorulur.
 
-Son olarak bir özet gösterilir ve onay istenir. Onaylarsan kurulum başlar.
+En sonda bütün cevaplar alt alta yazılır, şifre gösterilmez. Kaldırılacak bir web sunucusu
+varsa o da yazılır. Ardından **Bilgiler doğru mu? (Y/n)** diye sorulur. Enter'a basarsan
+kurulum başlar. n yazarsan sorular baştan gelir ve önceki cevapların köşeli parantez içinde
+durur. Değiştirmeyeceğin sorularda sadece Enter'a basarsın, şifre sorusunda da Enter'a
+basarsan önceki şifre kalır.
+
+Let's Encrypt'in kullanım koşulları için ayrıca soru sorulmaz. Kurulum ücretsiz sertifikayı
+alırken koşulları senin adına kabul eder.
+
+Bu sorulardan sonra kurulum bitene kadar hiçbir şey sorulmaz.
 
 ### Kurulum ne yapar
 
-Dokuz adımda şunları yapar, her adımın sonunda ne olduğunu yazar:
+On adımda şunları yapar. Her adım "Adım 3 / 10: Sistem paketleri kuruluyor" gibi bir satırla
+başlar, sonunda ne olduğu tek satırla yazılır. Uyarılar UYARI, hatalar HATA sözcüğüyle başlar.
 
-1. Sistem paketlerini kurar.
-2. Dosyaları /opt/radyo-master klasörüne yerleştirir, verilerin duracağı
+1. Belleğe bakar. Bellek 2 GB'tan azsa ve takas alanı yoksa 2 GB'lık bir takas dosyası açar.
+   Böylece kurulum küçük sunucularda bellek yetmediği için yarıda kesilmez.
+2. Kaldırılmasına izin verdiğin web sunucusunu durdurup kaldırır.
+3. Sistem paketlerini kurar.
+4. Dosyaları /opt/radyo-master klasörüne yerleştirir, verilerin duracağı
    /var/lib/radyo-master klasörünü açar.
-3. Python ortamını kurar.
-4. PostgreSQL veri tabanını ve kullanıcısını oluşturur. Şifreyi kendisi üretir.
-5. Ayar dosyasını yazar: gizli anahtar, veri tabanı şifresi, bildirim anahtarları ve e-posta
+5. Python ortamını kurar.
+6. PostgreSQL veri tabanını ve kullanıcısını oluşturur. Şifreyi kendisi üretir.
+7. Ayar dosyasını yazar: gizli anahtar, veri tabanı şifresi, bildirim anahtarları ve e-posta
    şifresini saklamak için kullanılan anahtar burada durur.
-6. Tasarımı Tailwind ile derler, tabloları kurar ve yönetici hesabını açar.
-7. Servisleri kurar ve başlatır: web uygulaması, arka plan işçisi ve dakikalık zamanlayıcı.
-8. Nginx ayarını yazar.
-9. SSL sertifikasını alır ve siteyi https'e yönlendirir.
+8. Tasarımı Tailwind ile derler, tabloları kurar ve yönetici hesabını açar.
+9. Servisleri kurar ve başlatır (web uygulaması, arka plan işçisi, dakikalık zamanlayıcı),
+   Nginx ayarını yazar.
+10. SSL sertifikasını alır ve siteyi https'e yönlendirir.
 
 Kurulum sunucunun hızına göre 5 ile 15 dakika sürer. Bittiğinde site ve panel adresi ekrana
 yazılır, kurulum betiği de kendini siler. Kurulu kopyası /opt/radyo-master/kod/kurulum
@@ -185,10 +228,36 @@ klasöründe durur.
 Kurulumda veri tabanına yalnızca ayarlar ve senin yönetici hesabın yazılır. Örnek program,
 örnek sayfa ya da örnek istek yoktur. Site tamamen boş başlar.
 
-Kurulum yarıda kalırsa ya da bir adım başarısız olursa betik hangi satırda durduğunu ve kayıt
-dosyasının yerini söyler. Kayıt dosyası /var/log/radyo-master-kurulum.log adresindedir. Sorunu
-giderip betiği yeniden çalıştırabilirsin. Yeniden çalıştırmak hiçbir veriyi silmez, ayar
-dosyasındaki anahtarlar ve şifreler korunur.
+### Sertifika kendiliğinden alınır
+
+Sertifika adımında betik önce alan adının gerçekten bu sunucuya ulaşıp ulaşmadığını dener.
+Ulaşıyorsa sertifikayı alır ve siteyi https'e geçirir.
+
+Alan adı henüz bu sunucuyu göstermiyorsa 2 dakika arayla üç kez dener. Yine olmazsa kurulumu
+bitirir, site http ile açılır. Bundan sonra sunucu sertifikayı her saat kendisi dener. Kayıt
+yayıldığı anda sertifikayı alır, https yönlendirmesini açar ve denemeyi bırakır. Senin hiçbir
+komut yazman gerekmez.
+
+www kaydı ana alan adından sonra yayılırsa sertifika önce ana alan adı için alınır, www
+hazır olunca sertifikaya eklenir.
+
+Beklemek istemezsen radyo-master ssl komutuyla hemen deneyebilirsin. Sertifikanın hâlâ
+beklenip beklenmediğini radyo-master durum komutu söyler.
+
+### Kurulum yarıda kalırsa
+
+Betik hangi satırda durduğunu ve kayıt dosyasının yerini yazar. Kayıt dosyası
+/var/log/radyo-master-kurulum.log adresindedir. Başarısız kurulumda betik kendini silmez.
+Sorunu giderip aynı komutu yeniden çalıştırabilirsin. Yapılmış adımlar bozulmaz, yarım kalan
+adım baştan yapılır, ayar dosyasındaki anahtarlar ve şifreler korunur.
+
+Kurulum bittikten sonra bir şey ters giderse ilk iş şu komutu çalıştır:
+
+```
+radyo-master onar
+```
+
+Ne yaptığı 33. bölümde anlatılıyor.
 
 ### Adresler
 
@@ -878,14 +947,37 @@ radyo-master guncelle /root/radyo-master-django-1.0.0.zip
 
 Kurulumdan sonra sunucuda radyo-master adında bir komut olur. Root olarak çalıştırılır.
 
+- `radyo-master onar`: sık görülen sorunları kendisi bulup düzeltir. Bir şey ters gittiğinde ilk bunu çalıştır.
 - `radyo-master sifre KULLANICI_ADI`: bir hesabın şifresini sıfırlar. Yeni şifre iki kez sorulur.
 - `radyo-master yedek`: hemen bir yedek alır.
 - `radyo-master guncelle`: önce yedek alır, sonra en son sürümü kurar.
-- `radyo-master ssl`: SSL sertifikasını alır ya da yeniden dener.
+- `radyo-master ssl`: SSL sertifikasını hemen almayı dener. Normalde buna gerek yoktur, sunucu sertifikayı alana kadar her saat kendisi dener.
 - `radyo-master durum`: servislerin çalışıp çalışmadığını gösterir.
 - `radyo-master yeniden-baslat`: bütün servisleri yeniden başlatır.
 - `radyo-master kayitlar`: uygulamanın son kayıt satırlarını gösterir.
 - `radyo-master yardim`: bu listeyi gösterir.
+
+### radyo-master onar ne yapar
+
+Komut sekiz adımda ilerler, her adımın sonucunu tek satırla yazar:
+
+1. 80 ve 443 portlarını başka bir web sunucusunun tutup tutmadığına bakar. Apache, Lighttpd ya
+   da Caddy bulursa kurulumdaki gibi "kaldırılsın mı? (Y/n)" diye sorar. Tanımadığı bir program
+   tutuyorsa adını yazar.
+2. PostgreSQL ve Redis durmuşsa başlatır.
+3. Dosya ve klasör izinlerini olması gerektiği gibi düzeltir.
+4. Veri tabanı tablolarını günceller, tasarımı yeniden derler, stil ve betik dosyalarını yerine
+   koyar.
+5. Servis dosyalarını yeniden yazar, web uygulamasını, arka plan işçisini ve zamanlayıcıyı
+   yeniden başlatır, her birinin çalışıp çalışmadığına bakar.
+6. Nginx ayarını sınar. Ayar bozuksa ya da silinmişse baştan yazar.
+7. Sertifika varsa süresine bakar, gerekiyorsa yeniler ve Nginx'e yeniden bağlar. Yoksa almayı
+   dener. Alan adı henüz sunucuyu göstermiyorsa saatlik denemeyi açar.
+8. Sitenin yanıt verip vermediğine bakar.
+
+En sonda kaç sorunu düzelttiğini ve kaç sorun kaldığını yazar. Kalan sorunlar HATA sözcüğüyle
+başlayan satırlarda anlatılır. Ayrıntılı kayıt /var/log/radyo-master-onarim.log dosyasındadır.
+Komutu istediğin kadar çalıştırabilirsin, verilere dokunmaz.
 
 ---
 
@@ -1194,9 +1286,10 @@ sudo -i
 apt-get update && apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/semihu35/Radyo-Master-Django/main/kurulum/kur.sh -o kur.sh && bash kur.sh
 ```
 
-SSL adımı bu noktada büyük ihtimalle başarısız olur, çünkü dış dünya henüz Ubuntu'ya ulaşamıyor.
-Kurulum yine de tamamlanır. Port yönlendirmesini yaptıktan sonra radyo-master ssl komutuyla
-sertifikayı alırsın.
+SSL adımında sertifika büyük ihtimalle alınamaz, çünkü dış dünya henüz Ubuntu'ya ulaşamıyor.
+Kurulum yine de tamamlanır, site http ile açılır. Port yönlendirmesini yaptıktan sonra sunucu
+sertifikayı en geç bir saat içinde kendisi alır. Beklemek istemezsen radyo-master ssl komutunu
+çalıştırabilirsin. WSL'de bellek ayarını Windows yönettiği için kurulum takas dosyası açmaz.
 
 ### 4. Port yönlendirme
 
@@ -1300,12 +1393,23 @@ yenileyen bir betik yazman gerekir. Bu yüzden yansıtılmış kip daha rahattı
 
 ## 38. Sorun giderme
 
-Önce panelde Sağlık ve yedek bölümüne bak. Kontrollerin çoğu sorunu orada söyler. Panele
-giremiyorsan sunucuda radyo-master durum ve radyo-master kayitlar komutlarıyla başla.
+Bir şey ters gittiğinde ilk iş sunucuda şu komutu çalıştır:
+
+```
+radyo-master onar
+```
+
+Servisleri, izinleri, tasarımı, Nginx ayarını, port çakışmasını ve sertifikayı kendisi denetleyip
+düzeltir, her adımda ne yaptığını Türkçe yazar. Aşağıdaki sorunların çoğu bununla geçer. Geçmezse
+o sorunun altındaki elle yapılan adımlara bak.
+
+Panelde Sağlık ve yedek bölümü de kontrollerin çoğunu gösterir. Panele giremiyorsan sunucuda
+radyo-master durum ve radyo-master kayitlar komutlarıyla başla.
 
 ### Kurulum betiği yarıda kaldı
 
-Betik hangi satırda durduğunu ve kayıt dosyasının yerini yazar. Son satırlara bak:
+Betik hangi satırda durduğunu ve kayıt dosyasının yerini yazar. Başarısız kurulumda betik kendini
+silmez, sorunu giderip aynı komutu yeniden çalıştırman yeter. Son satırlara bakmak için:
 
 ```
 tail -n 50 /var/log/radyo-master-kurulum.log
@@ -1317,17 +1421,22 @@ En sık sebepler:
   sonra tekrar dene.
 - **Başka bir apt işlemi sürüyor:** sunucu ilk açıldığında otomatik güncellemeler çalışıyor
   olabilir. Birkaç dakika bekleyip betiği tekrar çalıştır.
-- **Bellek yetmedi:** 1 GB'tan az bellekte Python paketleri kurulurken süreç kapanabilir. Bir
-  takas alanı aç:
+- **Bellek yetmedi:** betik 2 GB'tan az bellekte takas dosyasını kendisi açar. Sunucu bir
+  konteyner ise (bazı ucuz VPS'ler OpenVZ ya da LXC kullanır) takas açılamaz ve kurulum bunu
+  UYARI satırıyla söyler. Normal bir sunucuda takası elle açmak istersen:
 
 ```
 fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
 ```
 
-Sorunu giderip betiği yeniden çalıştır. Yeniden çalıştırmak verileri silmez. Betik kendini sildiyse
-kurulu kopyası /opt/radyo-master/kod/kurulum/kur.sh adresindedir.
+Sorunu giderip betiği yeniden çalıştır. Yeniden çalıştırmak verileri silmez. Kurulum bir kez
+tamamlandıysa betiğin kurulu kopyası /opt/radyo-master/kod/kurulum/kur.sh adresindedir.
 
 ### SSL sertifikası alınamadı
+
+Önce bekle. Sunucu sertifikayı alana kadar her saat kendisi dener, alınca https'e kendisi geçer.
+Hemen denemek istersen radyo-master onar ya da radyo-master ssl komutunu çalıştır. Hâlâ
+alınamıyorsa sebebi büyük ihtimalle şunlardan biridir:
 
 - Alan adının A kaydı sunucunun IP adresini göstermiyor olabilir. Kontrol et:
 
@@ -1335,15 +1444,16 @@ kurulu kopyası /opt/radyo-master/kod/kurulum/kur.sh adresindedir.
 getent hosts radyom.com
 ```
 
-- Kayıt yeni açıldıysa yayılması bir saati bulabilir. Bekleyip tekrar dene.
-- www için sertifika istedin ama www kaydı yoksa sertifika hiç alınamaz. www kaydını aç ya da
-  kurulumu www olmadan yap.
+- Kayıt yeni açıldıysa yayılması bir saati bulabilir. Sunucu bu sırada kendisi denemeye devam eder.
+- www için sertifika istedin ama www kaydı yoksa sertifika yalnızca ana alan adı için alınır. www
+  kaydını açtığında sunucu onu da sertifikaya kendisi ekler.
 - 80 portu sağlayıcının güvenlik duvarında kapalı olabilir. Sağlayıcının panelinden 80 ve 443
   portlarını aç.
 - Let's Encrypt aynı alan adı için kısa sürede çok fazla deneme yapılırsa bir süre sertifika
   vermez. Bir saat bekle.
 
-Sorunu giderdikten sonra:
+Denemelerin ayrıntısı /var/log/radyo-master-ssl.log dosyasındadır. Sorunu giderdikten sonra
+beklemek istemezsen:
 
 ```
 radyo-master ssl
@@ -1351,14 +1461,15 @@ radyo-master ssl
 
 ### 80 ya da 443 portu kullanımda
 
-Sunucuda Apache gibi başka bir web sunucusu kuruluysa Nginx açılamaz. Hangi programın portu
-kullandığına bak:
+Sunucuda Apache gibi başka bir web sunucusu kuruluysa Nginx açılamaz. radyo-master onar komutu
+Apache, Lighttpd ya da Caddy bulursa "kaldırılsın mı? (Y/n)" diye sorar, Enter'a basman yeter.
+Portu başka bir program tutuyorsa onar komutu adını yazar. Elle bakmak istersen:
 
 ```
 ss -ltnp | grep -E ':80 |:443 '
 ```
 
-Apache kuruluysa kaldır, sonra Nginx'i başlat:
+Apache'yi elle kapatmak istersen:
 
 ```
 systemctl disable --now apache2 && systemctl restart nginx
@@ -1366,7 +1477,8 @@ systemctl disable --now apache2 && systemctl restart nginx
 
 ### 502 Bad Gateway
 
-Nginx çalışıyor ama uygulamaya ulaşamıyor demektir.
+Nginx çalışıyor ama uygulamaya ulaşamıyor demektir. Önce radyo-master onar komutunu çalıştır.
+Geçmezse kayıtlara bak:
 
 ```
 systemctl status radyo-master-web.service --no-pager
@@ -1411,7 +1523,8 @@ radyo-master sifre yonetici
 DJ ekranı yeni istekleri anlık bağlantıyla alır. Bu bağlantı kurulamazsa ekran yine çalışır,
 yalnızca istekler 12 ile 15 saniye gecikmeyle gelir. Anlık bağlantı için:
 
-- Redis çalışıyor mu bak:
+- radyo-master onar komutunu çalıştır, Redis'i ve servisleri denetler.
+- Redis çalışıyor mu elle bakmak için:
 
 ```
 redis-cli ping
@@ -1425,7 +1538,7 @@ PONG yazmalı.
 ### Bildirim gelmiyor
 
 - Sağlık ve yedek bölümünde "Bildirim anahtarları: tanımlı" ve "Arka plan işçisi: çalışıyor"
-  yazmalı. İşçi çalışmıyorsa:
+  yazmalı. İşçi çalışmıyorsa radyo-master onar komutunu çalıştır ya da elle:
 
 ```
 systemctl restart radyo-master-isci.service
@@ -1457,7 +1570,7 @@ systemctl restart radyo-master-isci.service
 ### Yayın kendiliğinden kapanmıyor, hatırlatmalar gitmiyor, gece yedeği alınmıyor
 
 Bunların hepsini dakikalık zamanlayıcı yapar. Sağlık ve yedek bölümünde "Zamanlayıcı: çalışıyor"
-yazmalı. Yazmıyorsa:
+yazmalı. Yazmıyorsa radyo-master onar komutunu çalıştır. Elle açmak istersen:
 
 ```
 systemctl enable --now radyo-master-zamanlayici.timer
@@ -1492,7 +1605,8 @@ kapatır.
 
 - Dosya 2 megabaytı aşmamalı. Büyük dosyada panel bunu söyler.
 - Biçim JPG, PNG, WEBP, GIF ya da favicon için ICO olmalı.
-- Sağlık ve yedek bölümünde yükleme klasörü yazılabilir görünmeli. Değilse:
+- Sağlık ve yedek bölümünde yükleme klasörü yazılabilir görünmeli. Değilse radyo-master onar
+  izinleri düzeltir. Elle:
 
 ```
 chown -R radyo:radyo /var/lib/radyo-master
@@ -1509,7 +1623,8 @@ journalctl --vacuum-size=200M
 
 ### Tasarım bozuk görünüyor
 
-Stil dosyası derlenmemiş ya da toplanmamış olabilir:
+Stil dosyası derlenmemiş ya da toplanmamış olabilir. radyo-master onar tasarımı yeniden derler.
+Elle yapmak istersen:
 
 ```
 cd /opt/radyo-master/kod && runuser -u radyo -- /opt/radyo-master/venv/bin/python manage.py collectstatic --noinput && systemctl restart radyo-master-web.service

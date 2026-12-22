@@ -23,223 +23,345 @@ ORTAM="$AYAR_KLASORU/ortam"
 KULLANICI="radyo"
 SOKET="/run/radyo-master/web.sock"
 KAYIT="/var/log/radyo-master-kurulum.log"
+ADIM_SAYISI=10
 
 BETIK_YOLU="$(readlink -f "${BASH_SOURCE[0]}")"
 BETIK_KLASORU="$(dirname "$BETIK_YOLU")"
+GECICI=""
 
-# ---------------------------------------------------------------- yardımcılar
-mavi() { printf '\n\033[1;34m%s\033[0m\n' "$*"; }
-yesil() { printf '\033[1;32m%s\033[0m\n' "$*"; }
-sari() { printf '\033[1;33m%s\033[0m\n' "$*"; }
-kirmizi() { printf '\033[1;31m%s\033[0m\n' "$*" >&2; }
+temizle() {
+    [ -n "$GECICI" ] && rm -rf "$GECICI"
+    return 0
+}
+trap temizle EXIT
 
 hata_yakala() {
     local satir=$1
-    kirmizi "Kurulum $satir. satırda durdu."
-    kirmizi "Ayrıntılar şu dosyada: $KAYIT"
-    kirmizi "Sorunu giderdikten sonra betiği yeniden çalıştırabilirsin, yarım kalan adımlar baştan yapılır."
+    printf '\nHATA: Kurulum yarıda kaldı (betiğin %s. satırı).\n' "$satir" >&2
+    printf 'Ayrıntılar şu dosyada: %s\n' "$KAYIT" >&2
+    printf 'Sorunu giderdikten sonra aynı komutu yeniden çalıştırabilirsin. Yapılmış adımlar bozulmaz, yarım kalan adım baştan yapılır.\n' >&2
+    printf 'Kurulum betiği silinmedi, yerinde duruyor.\n' >&2
     exit 1
 }
 trap 'hata_yakala $LINENO' ERR
 
+adim_bas() {
+    printf '\nAdım %s / %s: %s\n' "$1" "$ADIM_SAYISI" "$2"
+}
+
 calistir() {
     # Komutun çıktısı ekrana değil kayıt dosyasına gider; hata olursa son satırlar gösterilir.
     if ! "$@" >>"$KAYIT" 2>&1; then
-        kirmizi "Şu komut başarısız oldu: $*"
+        printf 'HATA: Şu komut başarısız oldu: %s\n' "$*" >&2
         tail -n 20 "$KAYIT" >&2 || true
         return 1
     fi
 }
 
-sor() {
-    # sor "Soru" degisken [varsayılan]
-    local soru=$1 degisken=$2 varsayilan=${3:-} cevap
-    while true; do
-        if [ -n "$varsayilan" ]; then
-            read -r -p "$soru [$varsayilan]: " cevap || true
-            cevap=${cevap:-$varsayilan}
-        else
-            read -r -p "$soru: " cevap || true
-        fi
-        cevap="$(printf '%s' "$cevap" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-        if [ -n "$cevap" ]; then
-            printf -v "$degisken" '%s' "$cevap"
-            return
-        fi
-        sari "Bu alan boş bırakılamaz."
-    done
-}
-
-evet_mi() {
-    local cevap
-    while true; do
-        read -r -p "$1 (e/h): " cevap || true
-        case "${cevap,,}" in
-            e|evet) return 0 ;;
-            h|hayir|hayır) return 1 ;;
-        esac
-        sari "Lütfen e ya da h yaz."
-    done
-}
-
 rastgele() {
-    tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-40}" || true
+    tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c "${1:-40}" || true
 }
 
-# ---------------------------------------------------------------- ön denetimler
+# ---------------------------------------------------------------- ön denetim
 if [ "$(id -u)" -ne 0 ]; then
-    kirmizi "Bu betik root olarak çalıştırılmalı. Başına sudo ekleyip tekrar dene: sudo bash kur.sh"
+    echo "HATA: Bu betik root olarak çalıştırılmalı. Önce sudo -i yazıp root ol, sonra komutu yeniden çalıştır." >&2
     exit 1
 fi
 
 : >"$KAYIT"
 chmod 600 "$KAYIT"
 
+echo "Radyo Master Django kurulumu"
+echo
+echo "Önce sunucuyu denetliyorum, sonra birkaç soru soracağım. Sorular bitince kurulum kendi kendine ilerler."
+echo "Evet ya da hayır sorularında büyük harfle yazılan seçenek varsayılandır, sadece Enter'a basman yeterli."
+
 if [ ! -r /etc/os-release ]; then
-    kirmizi "İşletim sistemi anlaşılamadı. Bu betik yalnızca Ubuntu 22.04 ve 24.04 içindir."
+    echo "HATA: İşletim sistemi anlaşılamadı. Bu betik Ubuntu 22.04 ve 24.04 içindir." >&2
     exit 1
 fi
 . /etc/os-release
+SISTEM_UYGUN=1
 if [ "${ID:-}" != "ubuntu" ] || { [ "${VERSION_ID:-}" != "22.04" ] && [ "${VERSION_ID:-}" != "24.04" ]; }; then
-    kirmizi "Bu sunucuda ${PRETTY_NAME:-bilinmeyen bir sistem} var. Betik yalnızca Ubuntu 22.04 ve 24.04 üzerinde denendi."
-    if ! evet_mi "Yine de devam etmek istiyor musun?"; then
-        exit 1
-    fi
+    SISTEM_UYGUN=0
 fi
 
+# Denetim için gereken küçük araçlar çoğu sunucuda zaten vardır, yoksa kurulur.
+EKSIK=()
+command -v curl >/dev/null 2>&1 || EKSIK+=(curl ca-certificates)
+command -v tar >/dev/null 2>&1 || EKSIK+=(tar)
+command -v ss >/dev/null 2>&1 || EKSIK+=(iproute2)
+if [ "${#EKSIK[@]}" -gt 0 ]; then
+    echo "Gerekli araçlar kuruluyor: ${EKSIK[*]}"
+    calistir apt-get update
+    calistir env DEBIAN_FRONTEND=noninteractive apt-get install -y "${EKSIK[@]}"
+fi
+
+# Dosyaları bul ya da indir. Soruların yardımcıları da bu dosyaların içinde.
+KAYNAK=""
+if [ -f "$BETIK_KLASORU/../manage.py" ] && [ -d "$BETIK_KLASORU/../cekirdek" ]; then
+    KAYNAK="$(readlink -f "$BETIK_KLASORU/..")"
+else
+    GECICI="$(mktemp -d)"
+    if ! curl -fsSL "https://codeload.github.com/$DEPO/tar.gz/refs/heads/$DAL" -o "$GECICI/kaynak.tar.gz" 2>>"$KAYIT"; then
+        echo "HATA: Dosyalar GitHub'dan indirilemedi. Sunucunun internet bağlantısını denetle." >&2
+        echo "Zip dosyasıyla da kurabilirsin: zipi sunucuya yükle, açılan klasördeki kurulum/kur.sh betiğini çalıştır." >&2
+        exit 1
+    fi
+    calistir tar -xzf "$GECICI/kaynak.tar.gz" -C "$GECICI"
+    KAYNAK="$(dirname "$(find "$GECICI" -maxdepth 3 -name manage.py -type f | head -n 1)")"
+fi
+if [ ! -f "$KAYNAK/kurulum/ortak.sh" ]; then
+    echo "HATA: Kurulum dosyaları eksik. Zipi ya da depoyu yeniden indir." >&2
+    exit 1
+fi
+# shellcheck source=ortak.sh
+. "$KAYNAK/kurulum/ortak.sh"
+KAYIT="/var/log/radyo-master-kurulum.log"
+
+adim "Sunucu denetimi"
+if [ "$SISTEM_UYGUN" = 1 ]; then
+    bilgi "İşletim sistemi: ${PRETTY_NAME:-Ubuntu}."
+else
+    uyari "Bu sunucuda ${PRETTY_NAME:-bilinmeyen bir sistem} var. Betik yalnızca Ubuntu 22.04 ve 24.04 üzerinde denendi."
+    if ! evet_mi "Yine de devam edilsin mi?" H; then
+        bilgi "Kurulum durdu, sunucuda hiçbir değişiklik yapılmadı."
+        exit 0
+    fi
+fi
+RAM_MB="$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo)"
+BOS_MB="$(df -Pm / | awk 'NR==2 {print $4}')"
+bilgi "Bellek: $RAM_MB MB. Boş disk: $((BOS_MB / 1024)) GB."
+if [ "$BOS_MB" -lt 2048 ]; then
+    hata "Diskte en az 2 GB boş yer gerekiyor, şu an $BOS_MB MB var. Yer açıp komutu yeniden çalıştır."
+    exit 1
+fi
+if [ "$RAM_MB" -lt 1900 ]; then
+    bilgi "Bellek 2 GB'tan az. Takas alanı yoksa kurulum sırasında kendiliğinden açılacak."
+fi
+
+# Daha önce kurulmuş mu?
+YENIDEN=0
 if [ -f "$ORTAM" ] && [ -d "$KOD" ]; then
-    sari "Bu sunucuda Radyo Master Django zaten kurulu görünüyor."
-    sari "Güncellemek için şu komutu kullan: radyo-master guncelle"
-    if ! evet_mi "Yine de kurulumu baştan çalıştırmak istiyor musun? Mevcut veriler silinmez, ayar dosyası korunur."; then
+    YENIDEN=1
+    bilgi "Bu sunucuda Radyo Master Django zaten kurulu."
+    bilgi "Bir sorun varsa radyo-master onar, yeni sürüm için radyo-master guncelle komutu daha uygundur."
+    if ! evet_mi "Kurulum yine de yeniden çalıştırılsın mı? Site ayarları, hesaplar ve veriler korunur." H; then
+        bilgi "Kurulum durdu, sunucuda hiçbir değişiklik yapılmadı."
         exit 0
     fi
 fi
 
-clear 2>/dev/null || true
-cat <<'YAZI'
-Radyo Master Django kurulumu
-
-Birkaç soru soracağım, sonra her şeyi kendim kuracağım.
-Kurulum sunucunun hızına göre 5 ile 15 dakika sürer.
-Cevapları yazıp Enter tuşuna bas.
-YAZI
+# 80 ve 443 portlarını başka bir web sunucusu tutuyor mu?
+KALDIRILACAK=()
+while read -r program <&3; do
+    [ -z "$program" ] && continue
+    if kaldirilabilir_mi "$program"; then
+        ad="$(web_sunucusu_adi "$program")"
+        if ss -Hltnp 2>/dev/null | awk '$4 ~ /:(80|443)$/' | grep -q "\"$program\""; then
+            bilgi "$ad kurulu ve web portunu kullanıyor. Radyo Master'ın çalışması için bu portun boş olması gerekiyor."
+        else
+            bilgi "$ad kurulu. Şu an çalışmıyor ama sunucu yeniden başlayınca web portunu kapabilir."
+        fi
+        if evet_mi "$ad kaldırılsın mı?" E; then
+            KALDIRILACAK+=("$program")
+        else
+            bilgi "Kurulum durdu, sunucuda hiçbir değişiklik yapılmadı. $ad yerinde dururken Radyo Master web portunu kullanamaz."
+            exit 0
+        fi
+    else
+        hata "80 ya da 443 portunu $program programı kullanıyor. Bu betik boş bir sunucu için yapıldı ve bu programı tanımıyor. Programı kapatıp komutu yeniden çalıştır."
+        exit 1
+    fi
+done 3< <(web_portu_tutanlar)
 
 # ---------------------------------------------------------------- sorular
-mavi "Alan adı"
-echo "Sitenin açılacağı alan adını yaz. Başına http ya da www koyma. Örnek: radyom.com"
+ALAN="$(ortam_oku RM_ALAN_ADLARI | cut -d, -f1)"
+WWW_VARSAYILAN=E
+if [ "$YENIDEN" = 1 ] && ! ortam_oku RM_ALAN_ADLARI | grep -q ',www\.'; then
+    WWW_VARSAYILAN=H
+fi
+EPOSTA="$(ortam_oku RM_SSL_EPOSTA)"
+SITE_ADI=""
+YONETICI_AD=""
+YONETICI_KADI=""
+YONETICI_SIFRE=""
+
+soru_sor() {
+    # soru_sor "Soru" degisken  (değişkenin şimdiki değeri varsayılan olur)
+    local soru=$1 degisken=$2 varsayilan cevap
+    varsayilan="${!degisken}"
+    while true; do
+        if [ -n "$varsayilan" ]; then
+            read -r -p "$soru [$varsayilan]: " cevap || cevap=""
+            cevap="${cevap:-$varsayilan}"
+        elif ! read -r -p "$soru: " cevap; then
+            [ -n "$cevap" ] || { hata "Cevap okunamadı, kurulum durdu. Sunucuda hiçbir değişiklik yapılmadı."; exit 1; }
+        fi
+        cevap="$(printf '%s' "$cevap" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+        if [ -n "$cevap" ]; then
+            printf -v "$degisken" '%s' "$cevap"
+            return
+        fi
+        bilgi "Bu soru boş geçilemez."
+    done
+}
+
+sorulari_sor() {
+    adim "Alan adı"
+    bilgi "Radyonun açılacağı alan adını yaz. Örnek: radyom.com"
+    while true; do
+        soru_sor "Alan adı" ALAN
+        ALAN="${ALAN,,}"
+        ALAN="${ALAN#http://}"; ALAN="${ALAN#https://}"; ALAN="${ALAN%%/*}"; ALAN="${ALAN%%:*}"; ALAN="${ALAN#www.}"
+        if [[ "$ALAN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+            break
+        fi
+        bilgi "Bu bir alan adına benzemiyor. Başına http ya da www yazman gerekmez. Örnek: radyom.com"
+        ALAN=""
+    done
+    dns_durumu_yaz "$ALAN" || true
+
+    WWW=0
+    if evet_mi "www.$ALAN adresi de çalışsın mı?" "$WWW_VARSAYILAN"; then
+        WWW=1
+        WWW_VARSAYILAN=E
+        dns_durumu_yaz "www.$ALAN" || true
+    else
+        WWW_VARSAYILAN=H
+    fi
+
+    adim "E-posta"
+    bilgi "Sertifika uyarıları bu adrese gelir. Yönetici hesabının e-postası da bu olur, sonradan panelden değiştirebilirsin."
+    while true; do
+        soru_sor "E-posta adresin" EPOSTA
+        if [[ "$EPOSTA" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+            break
+        fi
+        bilgi "Bu bir e-posta adresine benzemiyor. İçinde @ ve nokta olmalı. Örnek: ad@ornek.com"
+        EPOSTA=""
+    done
+
+    if [ "$YENIDEN" = 1 ]; then
+        bilgi "Radyo adı ve yönetici hesabı zaten var, onlar sorulmadan korunacak. Şifreni unuttuysan: radyo-master sifre kullanici_adin"
+        return
+    fi
+
+    adim "Radyo"
+    bilgi "Sitede, sekme adında ve bildirimlerde görünen ad. Sonradan panelden değiştirebilirsin."
+    soru_sor "Radyonun adı" SITE_ADI
+    SITE_ADI="${SITE_ADI:0:80}"
+
+    adim "Yönetici hesabı"
+    bilgi "Panele bu bilgilerle gireceksin."
+    soru_sor "Adın ve soyadın" YONETICI_AD
+    while true; do
+        soru_sor "Kullanıcı adın" YONETICI_KADI
+        if [[ "$YONETICI_KADI" =~ [[:space:]] ]]; then
+            bilgi "Kullanıcı adında boşluk olamaz."
+        elif [[ ! "$YONETICI_KADI" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            bilgi "Kullanıcı adında Türkçe karakter (ç, ğ, ı, ö, ş, ü) ya da özel işaret olamaz. Harf, rakam, nokta, tire ve alt çizgi kullanabilirsin."
+        elif [ "${#YONETICI_KADI}" -lt 3 ] || [ "${#YONETICI_KADI}" -gt 40 ]; then
+            bilgi "Kullanıcı adı 3 ile 40 karakter arasında olmalı."
+        else
+            break
+        fi
+        YONETICI_KADI=""
+    done
+    local sifre tekrar
+    while true; do
+        if [ -n "$YONETICI_SIFRE" ]; then
+            read -r -s -p "Şifren (yazarken görünmez, öncekini korumak için sadece Enter'a bas): " sifre || sifre=""
+            echo
+            if [ -z "$sifre" ]; then
+                break
+            fi
+        else
+            if ! read -r -s -p "Şifren (en az 8 karakter, yazarken görünmez): " sifre && [ -z "$sifre" ]; then
+                echo
+                hata "Cevap okunamadı, kurulum durdu. Sunucuda hiçbir değişiklik yapılmadı."
+                exit 1
+            fi
+            echo
+        fi
+        if [ "${#sifre}" -lt 8 ]; then
+            bilgi "Şifre en az 8 karakter olmalı."
+            continue
+        fi
+        read -r -s -p "Şifreni bir kez daha yaz: " tekrar || tekrar=""
+        echo
+        if [ "$sifre" != "$tekrar" ]; then
+            bilgi "İki şifre aynı değil, yeniden yaz."
+            continue
+        fi
+        YONETICI_SIFRE="$sifre"
+        break
+    done
+}
+
 while true; do
-    sor "Alan adı" ALAN
-    ALAN="${ALAN,,}"
-    ALAN="${ALAN#http://}"; ALAN="${ALAN#https://}"; ALAN="${ALAN%%/*}"; ALAN="${ALAN#www.}"
-    if [[ "$ALAN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+    sorulari_sor
+    adim "Özet"
+    if [ "$WWW" = 1 ]; then bilgi "Alan adı: $ALAN ve www.$ALAN"; else bilgi "Alan adı: $ALAN"; fi
+    bilgi "E-posta: $EPOSTA"
+    if [ "$YENIDEN" = 0 ]; then
+        bilgi "Radyonun adı: $SITE_ADI"
+        bilgi "Yönetici: $YONETICI_AD, kullanıcı adı $YONETICI_KADI"
+        bilgi "Şifre: yazdığın şifre (gösterilmez)"
+    fi
+    for program in "${KALDIRILACAK[@]}"; do
+        bilgi "Kaldırılacak: $(web_sunucusu_adi "$program")"
+    done
+    if evet_mi "Bilgiler doğru mu? Doğruysa kurulum başlar." E; then
         break
     fi
-    sari "Bu bir alan adına benzemiyor. Örnek: radyom.com"
+    bilgi "Sorular yeniden geliyor. Önceki cevapların köşeli parantez içinde duruyor, değiştirmeyeceklerinde sadece Enter'a bas."
 done
 
-WWW=0
-if evet_mi "www.$ALAN adresi de çalışsın mı? İkisinin de sunucuyu gösterdiğinden eminsen e yaz"; then
-    WWW=1
+ALAN_LISTESI="$ALAN"
+[ "$WWW" = 1 ] && ALAN_LISTESI="$ALAN,www.$ALAN"
+
+echo
+bilgi "Kurulum başladı. Bundan sonra hiçbir şey sorulmayacak, sunucunun hızına göre 5 ile 15 dakika sürer."
+
+# ---------------------------------------------------------------- 1: bellek
+adim_bas 1 "Bellek denetleniyor"
+if takas_alani_ayarla; then
+    tamam "Bellek yeterli."
 fi
 
-mavi "SSL sertifikası"
-echo "Ücretsiz Let's Encrypt sertifikası alınacak. Sertifikanın süresi yaklaşınca uyarı bu adrese gelir."
-while true; do
-    sor "E-posta adresi" EPOSTA
-    if [[ "$EPOSTA" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
-        break
-    fi
-    sari "Bu bir e-posta adresine benzemiyor."
-done
-echo "Sertifika için Let's Encrypt'in kullanım koşullarını kabul etmen gerekiyor."
-echo "Koşulları şu adreste okuyabilirsin: https://letsencrypt.org/repository/"
-SSL_KABUL=0
-if evet_mi "Let's Encrypt kullanım koşullarını kabul ediyor musun? Hayır dersen site şimdilik https olmadan kurulur"; then
-    SSL_KABUL=1
+# ---------------------------------------------------------------- 2: web portu
+adim_bas 2 "Web portu hazırlanıyor"
+if [ "${#KALDIRILACAK[@]}" -eq 0 ]; then
+    tamam "80 ve 443 portları boş."
+else
+    for program in "${KALDIRILACAK[@]}"; do
+        if web_sunucusu_kaldir "$program"; then
+            tamam "$(web_sunucusu_adi "$program") durduruldu ve kaldırıldı."
+        else
+            hata "$(web_sunucusu_adi "$program") kaldırılamadı."
+            exit 1
+        fi
+    done
 fi
 
-mavi "Radyo"
-sor "Radyonun adı" SITE_ADI
-SITE_ADI="${SITE_ADI:0:80}"
-
-mavi "Yönetici hesabı"
-echo "Panele bu bilgilerle gireceksin. Panel adresi: https://$ALAN/dj"
-sor "Adın ve soyadın" YONETICI_AD
-while true; do
-    sor "Kullanıcı adı" YONETICI_KADI
-    if [[ "$YONETICI_KADI" =~ ^[A-Za-z0-9._-]{3,40}$ ]]; then
-        break
-    fi
-    sari "Kullanıcı adı 3 ile 40 karakter olmalı; harf, rakam, nokta, tire ve alt çizgi kullanılabilir."
-done
-while true; do
-    read -r -s -p "Şifre (en az 8 karakter, yazarken görünmez): " YONETICI_SIFRE || true
-    echo
-    if [ "${#YONETICI_SIFRE}" -lt 8 ]; then
-        sari "Şifre en az 8 karakter olmalı."
-        continue
-    fi
-    read -r -s -p "Şifreyi tekrar yaz: " SIFRE_TEKRAR || true
-    echo
-    if [ "$YONETICI_SIFRE" != "$SIFRE_TEKRAR" ]; then
-        sari "İki şifre aynı değil, tekrar dene."
-        continue
-    fi
-    break
-done
-unset SIFRE_TEKRAR
-
-ALANLAR="$ALAN"
-[ "$WWW" = 1 ] && ALANLAR="$ALAN www.$ALAN"
-
-mavi "Özet"
-echo "Alan adı: $ALANLAR"
-echo "SSL e-postası: $EPOSTA"
-echo "Radyo adı: $SITE_ADI"
-echo "Yönetici: $YONETICI_AD ($YONETICI_KADI)"
-if ! evet_mi "Bu bilgilerle kurulum başlasın mı?"; then
-    echo "Kurulum iptal edildi, sunucuda hiçbir şey değişmedi."
-    exit 0
-fi
-
-# ---------------------------------------------------------------- paketler
-mavi "1/9 Sistem paketleri kuruluyor"
+# ---------------------------------------------------------------- 3: paketler
+adim_bas 3 "Sistem paketleri kuruluyor"
 export DEBIAN_FRONTEND=noninteractive
 calistir apt-get update
 calistir apt-get install -y python3 python3-venv python3-dev build-essential postgresql redis-server nginx \
-    certbot python3-certbot-nginx curl ca-certificates tar unzip
-yesil "Paketler kuruldu."
-
-PY_SURUM="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+    certbot python3-certbot-nginx curl ca-certificates tar unzip openssl iproute2
 if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
-    kirmizi "Python $PY_SURUM bulundu, en az 3.10 gerekiyor."
+    hata "Python $(python3 -V 2>&1) bulundu, en az 3.10 gerekiyor."
     exit 1
 fi
+tamam "Paketler kuruldu."
 
-# ---------------------------------------------------------------- dosyalar
-mavi "2/9 Dosyalar hazırlanıyor"
+# ---------------------------------------------------------------- 4: dosyalar
+adim_bas 4 "Dosyalar yerleştiriliyor"
 if ! id "$KULLANICI" >/dev/null 2>&1; then
     calistir useradd --system --home-dir "$VERI" --shell /usr/sbin/nologin --user-group "$KULLANICI"
 fi
-# Nginx yükleme klasörünü ve uygulama soketini okuyabilsin.
-calistir usermod -a -G "$KULLANICI" www-data
-
-KAYNAK=""
-if [ -f "$BETIK_KLASORU/../manage.py" ] && [ -d "$BETIK_KLASORU/../cekirdek" ]; then
-    KAYNAK="$(readlink -f "$BETIK_KLASORU/..")"
-    echo "Dosyalar betiğin bulunduğu klasörden kurulacak: $KAYNAK"
-else
-    echo "Dosyalar GitHub'dan indiriliyor: $DEPO"
-    GECICI="$(mktemp -d)"
-    if ! curl -fsSL "https://codeload.github.com/$DEPO/tar.gz/refs/heads/$DAL" -o "$GECICI/kaynak.tar.gz" 2>>"$KAYIT"; then
-        kirmizi "Dosyalar GitHub'dan indirilemedi. Sunucunun internet bağlantısını kontrol et."
-        kirmizi "İstersen zip dosyasını sunucuya yükleyip içindeki kurulum/kur.sh betiğini çalıştırabilirsin."
-        exit 1
-    fi
-    calistir tar -xzf "$GECICI/kaynak.tar.gz" -C "$GECICI"
-    KAYNAK="$(find "$GECICI" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-fi
-
 mkdir -p "$KOK"
 if [ "$KAYNAK" != "$KOD" ]; then
     rm -rf "$KOD.yeni"
@@ -253,38 +375,25 @@ if [ "$KAYNAK" != "$KOD" ]; then
     mv "$KOD.yeni" "$KOD"
     rm -rf "$KOD.eski"
 fi
-chown -R root:root "$KOD"
-chmod -R go-w "$KOD"
-find "$KOD" -type d -exec chmod 755 {} +
-find "$KOD" -type f -exec chmod 644 {} +
-chmod 755 "$KOD/manage.py" "$KOD"/kurulum/*.sh
+izinleri_duzelt
+tamam "Dosyalar $KOD klasörüne yerleştirildi."
 
-mkdir -p "$VERI"/{statik,yukleme,yedekler,kayitlar} "$AYAR_KLASORU"
-chown -R "$KULLANICI:$KULLANICI" "$VERI"
-chmod 750 "$VERI" "$VERI/yedekler" "$VERI/kayitlar"
-chmod 755 "$VERI/statik" "$VERI/yukleme"
-yesil "Dosyalar yerleştirildi."
-
-# ---------------------------------------------------------------- Python ortamı
-mavi "3/9 Python ortamı kuruluyor"
+# ---------------------------------------------------------------- 5: Python
+adim_bas 5 "Python ortamı kuruluyor"
 if [ ! -x "$SANAL/bin/python" ]; then
     calistir python3 -m venv "$SANAL"
 fi
 calistir "$SANAL/bin/pip" install --upgrade pip wheel
 calistir "$SANAL/bin/pip" install -r "$KOD/requirements.txt"
-yesil "Python paketleri kuruldu."
+tamam "Python paketleri kuruldu."
 
-# ---------------------------------------------------------------- veritabanı
-mavi "4/9 Veritabanı hazırlanıyor"
+# ---------------------------------------------------------------- 6: veritabanı
+adim_bas 6 "Veritabanı hazırlanıyor"
 calistir systemctl enable --now postgresql
 calistir systemctl enable --now redis-server
 
-DB_SIFRE=""
-if [ -f "$ORTAM" ]; then
-    DB_SIFRE="$(grep -E '^RM_DB_SIFRE=' "$ORTAM" | head -n 1 | cut -d= -f2- || true)"
-fi
+DB_SIFRE="$(ortam_oku RM_DB_SIFRE)"
 [ -z "$DB_SIFRE" ] && DB_SIFRE="$(rastgele 32)"
-
 if su - postgres -c "psql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='radyo'\"" | grep -q 1; then
     calistir su - postgres -c "psql -c \"ALTER ROLE radyo WITH LOGIN PASSWORD '$DB_SIFRE';\""
 else
@@ -293,24 +402,18 @@ fi
 if ! su - postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='radyo'\"" | grep -q 1; then
     calistir su - postgres -c "createdb -O radyo -E UTF8 -T template0 radyo"
 fi
-yesil "PostgreSQL hazır."
+tamam "PostgreSQL ve Redis çalışıyor."
 
-# ---------------------------------------------------------------- ayar dosyası
-mavi "5/9 Ayar dosyası yazılıyor"
-ESKI_ORTAM=""
-[ -f "$ORTAM" ] && ESKI_ORTAM="$(cat "$ORTAM")"
-eski_deger() { printf '%s\n' "$ESKI_ORTAM" | grep -E "^$1=" | head -n 1 | cut -d= -f2- || true; }
-
-GIZLI="$(eski_deger RM_SECRET_KEY)"; [ -z "$GIZLI" ] && GIZLI="$(rastgele 64)"
-VAPID_OZEL="$(eski_deger RM_VAPID_OZEL)"
-VAPID_ACIK="$(eski_deger RM_VAPID_ACIK)"
-SIFRELEME="$(eski_deger RM_SIFRELEME_ANAHTARI)"
-HTTPS_DURUMU="$(eski_deger RM_HTTPS)"; [ -z "$HTTPS_DURUMU" ] && HTTPS_DURUMU=0
-
-ALAN_LISTESI="$ALAN"
-[ "$WWW" = 1 ] && ALAN_LISTESI="$ALAN,www.$ALAN"
+# ---------------------------------------------------------------- 7: ayar dosyası
+adim_bas 7 "Ayar dosyası yazılıyor"
+GIZLI="$(ortam_oku RM_SECRET_KEY)"; [ -z "$GIZLI" ] && GIZLI="$(rastgele 64)"
+VAPID_OZEL="$(ortam_oku RM_VAPID_OZEL)"
+VAPID_ACIK="$(ortam_oku RM_VAPID_ACIK)"
+SIFRELEME="$(ortam_oku RM_SIFRELEME_ANAHTARI)"
+HTTPS_DURUMU="$(ortam_oku RM_HTTPS)"; [ -z "$HTTPS_DURUMU" ] && HTTPS_DURUMU=0
 
 ortam_yaz() {
+    mkdir -p "$AYAR_KLASORU"
     umask 027
     cat >"$ORTAM.yeni" <<ORTAMSONU
 # Radyo Master Django ayarları. Bu dosyayı kimseyle paylaşma.
@@ -318,6 +421,7 @@ RM_SECRET_KEY=$GIZLI
 RM_DEBUG=0
 RM_ALAN_ADLARI=$ALAN_LISTESI
 RM_HTTPS=$HTTPS_DURUMU
+RM_SSL_EPOSTA=$EPOSTA
 RM_VERI_KLASORU=$VERI
 RM_DB_AD=radyo
 RM_DB_KULLANICI=radyo
@@ -336,7 +440,6 @@ ORTAMSONU
     umask 022
 }
 ortam_yaz
-
 if [ -z "$VAPID_OZEL" ] || [ -z "$VAPID_ACIK" ] || [ -z "$SIFRELEME" ]; then
     ANAHTARLAR="$(cd "$KOD" && "$SANAL/bin/python" manage.py anahtar_uret)"
     VAPID_OZEL="$(printf '%s\n' "$ANAHTARLAR" | grep '^RM_VAPID_OZEL=' | cut -d= -f2-)"
@@ -344,72 +447,33 @@ if [ -z "$VAPID_OZEL" ] || [ -z "$VAPID_ACIK" ] || [ -z "$SIFRELEME" ]; then
     SIFRELEME="$(printf '%s\n' "$ANAHTARLAR" | grep '^RM_SIFRELEME_ANAHTARI=' | cut -d= -f2-)"
     ortam_yaz
 fi
-yesil "Ayar dosyası yazıldı: $ORTAM"
+tamam "Ayar dosyası yazıldı, bildirim anahtarları üretildi."
 
-django() {
-    (cd "$KOD" && runuser -u "$KULLANICI" -- "$SANAL/bin/python" manage.py "$@")
-}
-
-# ---------------------------------------------------------------- tasarım ve tablolar
-mavi "6/9 Tasarım derleniyor ve tablolar kuruluyor"
-TW_MIMARI=""
-case "$(uname -m)" in
-    x86_64|amd64) TW_MIMARI="x64" ;;
-    aarch64|arm64) TW_MIMARI="arm64" ;;
-esac
-mkdir -p "$KOK/araclar"
-if [ -n "$TW_MIMARI" ] && curl -fsSL "https://github.com/tailwindlabs/tailwindcss/releases/download/$TAILWIND_SURUMU/tailwindcss-linux-$TW_MIMARI" \
-        -o "$KOK/araclar/tailwindcss.yeni" 2>>"$KAYIT"; then
-    mv "$KOK/araclar/tailwindcss.yeni" "$KOK/araclar/tailwindcss"
-    chmod 755 "$KOK/araclar/tailwindcss"
-fi
-if [ -x "$KOK/araclar/tailwindcss" ] && (cd "$KOD" && "$KOK/araclar/tailwindcss" -i tasarim/stil.css -o varliklar/css/stil.css.yeni --minify) >>"$KAYIT" 2>&1; then
-    mv "$KOD/varliklar/css/stil.css.yeni" "$KOD/varliklar/css/stil.css"
-    chmod 644 "$KOD/varliklar/css/stil.css"
-    yesil "Tasarım derlendi."
+# ---------------------------------------------------------------- 8: tasarım ve tablolar
+adim_bas 8 "Tasarım derleniyor ve tablolar kuruluyor"
+if tasarimi_derle; then
+    bilgi "Tasarım derlendi."
 else
-    rm -f "$KOD/varliklar/css/stil.css.yeni"
-    sari "Tailwind indirilemedi ya da çalışmadı. Paketle gelen hazır stil dosyası kullanılacak, görünüş aynıdır."
+    uyari "Tailwind indirilemedi. Paketle gelen hazır stil dosyası kullanılacak, görünüş aynıdır."
 fi
-
 calistir django migrate --noinput
 calistir django collectstatic --noinput --clear
-RM_KUR_SITE_ADI="$SITE_ADI" RM_KUR_AD="$YONETICI_AD" RM_KUR_KULLANICI="$YONETICI_KADI" \
-    RM_KUR_SIFRE="$YONETICI_SIFRE" RM_KUR_EPOSTA="$EPOSTA" \
-    bash -c "cd '$KOD' && runuser -u '$KULLANICI' --preserve-environment -- '$SANAL/bin/python' manage.py ilk_kurulum" >>"$KAYIT" 2>&1
-unset YONETICI_SIFRE
-yesil "Tablolar ve yönetici hesabı hazır."
+if [ "$YENIDEN" = 0 ]; then
+    RM_KUR_SITE_ADI="$SITE_ADI" RM_KUR_AD="$YONETICI_AD" RM_KUR_KULLANICI="$YONETICI_KADI" \
+        RM_KUR_SIFRE="$YONETICI_SIFRE" RM_KUR_EPOSTA="$EPOSTA" \
+        bash -c "cd '$KOD' && runuser -u '$KULLANICI' --preserve-environment -- '$SANAL/bin/python' manage.py ilk_kurulum" >>"$KAYIT" 2>&1
+fi
+YONETICI_SIFRE=""
+tamam "Tablolar ve yönetici hesabı hazır."
 
-# ---------------------------------------------------------------- servisler
-mavi "7/9 Servisler kuruluyor"
-for dosya in "$KOD"/kurulum/systemd/*; do
-    ad="$(basename "$dosya")"
-    sed -e "s#__KOD__#$KOD#g; s#__SANAL__#$SANAL#g; s#__VERI__#$VERI#g; s#__KULLANICI__#$KULLANICI#g" \
-        "$dosya" >"/etc/systemd/system/$ad"
-done
-calistir systemctl daemon-reload
+# ---------------------------------------------------------------- 9: servisler ve Nginx
+adim_bas 9 "Servisler ve web sunucusu ayarlanıyor"
+servis_dosyalarini_yaz
 calistir systemctl enable --now radyo-master-web.service radyo-master-isci.service radyo-master-zamanlayici.timer
 calistir systemctl restart radyo-master-web.service radyo-master-isci.service
-
-install -m 755 "$KOD/kurulum/radyo-master" /usr/local/bin/radyo-master
-yesil "Servisler çalışıyor."
-
-# ---------------------------------------------------------------- nginx
-mavi "8/9 Web sunucusu ayarlanıyor"
-NGINX_DOSYA="/etc/nginx/sites-available/radyo-master"
-sed -e "s#__ALANLAR__#$ALANLAR#g; s#__VERI__#$VERI#g; s#__SOKET__#unix:$SOKET#g" \
-    "$KOD/kurulum/nginx.conf.sablon" >"$NGINX_DOSYA"
-if [ ! -f /proc/net/if_inet6 ]; then
-    # IPv6 kapalı sunucuda bu satır Nginx'in açılmasını engeller.
-    sed -i '/listen \[::\]:80;/d' "$NGINX_DOSYA"
-fi
-ln -sf "$NGINX_DOSYA" /etc/nginx/sites-enabled/radyo-master
-if [ -L /etc/nginx/sites-enabled/default ]; then
-    rm -f /etc/nginx/sites-enabled/default
-fi
-mkdir -p /var/www/html
+nginx_ayarini_yaz
 if ! nginx -t >>"$KAYIT" 2>&1; then
-    kirmizi "Nginx ayarı denetimden geçmedi."
+    hata "Nginx ayarı denetimden geçmedi."
     tail -n 10 "$KAYIT" >&2
     exit 1
 fi
@@ -418,40 +482,46 @@ calistir systemctl reload-or-restart nginx
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
     calistir ufw allow 'Nginx Full'
 fi
-yesil "Nginx ayarlandı."
+tamam "Site, panel ve Nginx çalışıyor."
 
-# ---------------------------------------------------------------- SSL
-mavi "9/9 SSL sertifikası alınıyor"
-SSL_TAMAM=0
-if [ "$SSL_KABUL" = 1 ]; then
-    CERTBOT_ALANLARI=(-d "$ALAN")
-    [ "$WWW" = 1 ] && CERTBOT_ALANLARI+=(-d "www.$ALAN")
-    if certbot --nginx "${CERTBOT_ALANLARI[@]}" --non-interactive --agree-tos -m "$EPOSTA" --redirect >>"$KAYIT" 2>&1; then
-        SSL_TAMAM=1
-        HTTPS_DURUMU=1
-        ortam_yaz
-        calistir systemctl restart radyo-master-web.service
-        yesil "SSL sertifikası alındı, site https ile açılıyor."
-    else
-        sari "SSL sertifikası alınamadı. Site şimdilik http ile çalışıyor."
-        sari "Alan adının bu sunucunun IP adresini gösterdiğinden emin olduktan sonra şu komutla tekrar dene: radyo-master ssl"
+# ---------------------------------------------------------------- 10: SSL
+adim_bas 10 "SSL sertifikası alınıyor"
+bilgi "Let's Encrypt'in kullanım koşulları senin adına kabul ediliyor."
+SSL_SONUC=1
+for deneme in 1 2 3; do
+    SSL_SONUC=0
+    ssl_al || SSL_SONUC=$?
+    if [ "$SSL_SONUC" -ne 2 ] || [ "$deneme" -eq 3 ]; then
+        break
     fi
+    bilgi "Alan adı henüz bu sunucuya ulaşmıyor. 2 dakika sonra yeniden denenecek (deneme $deneme / 3)."
+    sleep 120
+done
+ADRES="http://$ALAN"
+if [ "$SSL_SONUC" -eq 0 ]; then
+    ADRES="https://$ALAN"
+    ssl_zamanlayici kapat
+    tamam "SSL sertifikası alındı, site https ile açılıyor."
 else
-    sari "SSL kurulmadı. Daha sonra şu komutla kurabilirsin: radyo-master ssl"
+    ssl_zamanlayici ac
+    [ "$(ortam_oku RM_HTTPS)" = "1" ] && ADRES="https://$ALAN"
+    uyari "Sertifika şimdilik tamamlanamadı, site http ile açık. Sunucu her saat kendisi yeniden deneyecek, alınca https kendiliğinden açılır. Senin bir şey yapman gerekmiyor."
+    if [ "$SSL_SONUC" -eq 2 ]; then
+        bilgi "Alan adının A kaydının bu sunucunun IP adresini gösterdiğinden emin ol."
+    fi
 fi
 
 # ---------------------------------------------------------------- bitti
-ADRES="http://$ALAN"
-[ "$SSL_TAMAM" = 1 ] && ADRES="https://$ALAN"
-
-mavi "Kurulum tamamlandı"
-echo "Site: $ADRES"
-echo "Panel: $ADRES/dj"
-echo "Kullanıcı adın: $YONETICI_KADI"
-echo
-echo "Yayın adresini, iletişim bilgilerini ve diğer ayarları panelde Site ayarları bölümünden girebilirsin."
-echo "Sunucu komutlarını görmek için: radyo-master yardim"
-echo "Kurulum kaydı: $KAYIT"
+adim "Kurulum tamamlandı"
+bilgi "Site: $ADRES"
+bilgi "Panel: $ADRES/dj"
+if [ "$YENIDEN" = 0 ]; then
+    bilgi "Kullanıcı adın: $YONETICI_KADI"
+fi
+bilgi "Yayın adresini, iletişim bilgilerini ve diğer ayarları panelde Site ayarları bölümünden gir."
+bilgi "Bir şey ters giderse: radyo-master onar"
+bilgi "Bütün sunucu komutları: radyo-master yardim"
+bilgi "Kurulum kaydı: $KAYIT"
 
 # Kurulum betiği işini bitirince kendini siler; kurulu kopya $KOD/kurulum içinde durur.
 if [ "$BETIK_YOLU" != "$KOD/kurulum/kur.sh" ]; then

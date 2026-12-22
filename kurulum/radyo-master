@@ -1,33 +1,34 @@
 #!/usr/bin/env bash
 # Radyo Master Django sunucu komutları
 # Tasarım ve kodlama: Semih Uzunoğlu
-set -euo pipefail
+set -uo pipefail
 
 KOK="/opt/radyo-master"
 KOD="$KOK/kod"
-SANAL="$KOK/venv"
-ORTAM="/etc/radyo-master/ortam"
-KULLANICI="radyo"
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Bu komut root olarak çalıştırılmalı. Başına sudo ekleyip tekrar dene." >&2
+    echo "HATA: Bu komut root olarak çalıştırılmalı. Önce sudo -i yazıp root ol, sonra komutu yeniden çalıştır." >&2
     exit 1
 fi
-
-django() {
-    (cd "$KOD" && runuser -u "$KULLANICI" -- "$SANAL/bin/python" manage.py "$@")
-}
+if [ ! -f "$KOD/kurulum/ortak.sh" ]; then
+    echo "HATA: Radyo Master Django bu sunucuda kurulu görünmüyor ($KOD bulunamadı)." >&2
+    exit 1
+fi
+KAYIT="/var/log/radyo-master-onarim.log"
+# shellcheck source=ortak.sh
+. "$KOD/kurulum/ortak.sh"
 
 yardim() {
     cat <<'YAZI'
 Kullanım: radyo-master KOMUT
 
 Komutlar:
+  onar                  Sık görülen sorunları kendisi bulup düzeltir. Bir şey ters gittiğinde ilk bunu çalıştır.
   sifre KULLANICI_ADI   Bir hesabın şifresini sıfırlar (yönetici dahil). Yeni şifre sorulur.
   yedek                 Hemen bir yedek alır. Yedekler /var/lib/radyo-master/yedekler klasöründe durur.
   guncelle              Önce yedek alır, sonra en son sürümü kurar.
   guncelle DOSYA.zip    Önce yedek alır, sonra verilen zip dosyasındaki sürümü kurar.
-  ssl                   SSL sertifikasını alır ya da yeniden dener.
+  ssl                   SSL sertifikasını hemen almayı dener.
   durum                 Servislerin çalışıp çalışmadığını gösterir.
   yeniden-baslat        Bütün servisleri yeniden başlatır.
   kayitlar              Uygulamanın son kayıt satırlarını gösterir.
@@ -35,10 +36,185 @@ Komutlar:
 YAZI
 }
 
+# ---------------------------------------------------------------- ssl
+ssl_komutu() {
+    local otomatik=0 sonuc=0
+    [ "${1:-}" = "--otomatik" ] && otomatik=1
+    if [ -z "$(ortam_oku RM_SSL_EPOSTA)" ] && [ "$otomatik" = 0 ]; then
+        local eposta=""
+        while true; do
+            read -r -p "Sertifika uyarıları için e-posta adresin: " eposta || eposta=""
+            [[ "$eposta" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] && break
+            bilgi "Bu bir e-posta adresine benzemiyor. İçinde @ ve nokta olmalı."
+        done
+        ortam_yaz_deger RM_SSL_EPOSTA "$eposta"
+    fi
+    ssl_al || sonuc=$?
+    case "$sonuc" in
+        0)
+            ssl_zamanlayici kapat
+            tamam "SSL sertifikası hazır, site https ile açılıyor."
+            ;;
+        2)
+            ssl_zamanlayici ac
+            if [ "$otomatik" = 0 ]; then
+                bilgi "Alan adının A kaydının bu sunucuyu gösterdiğinden emin ol. Sunucu her saat kendisi yeniden deneyecek."
+            fi
+            ;;
+        *)
+            ssl_zamanlayici ac
+            if [ "$otomatik" = 0 ]; then
+                bilgi "Sunucu her saat kendisi yeniden deneyecek. Ayrıntı: $SSL_KAYIT"
+            fi
+            ;;
+    esac
+    return 0
+}
+
+# ---------------------------------------------------------------- onar
+ONAR_SORUN=0
+ONAR_DUZELEN=0
+onar_adim() { printf '\nAdım %s / 8: %s\n' "$1" "$2"; }
+duzeldi() { ONAR_DUZELEN=$((ONAR_DUZELEN + 1)); tamam "$*"; }
+kaldi() { ONAR_SORUN=$((ONAR_SORUN + 1)); hata "$*"; }
+
+servis_calisiyor_mu() { systemctl is-active --quiet "$1"; }
+
+onar() {
+    : >>"$KAYIT"
+    chmod 600 "$KAYIT"
+    printf '\n%s onarım başladı\n' "$(date '+%F %T')" >>"$KAYIT"
+    bilgi "Radyo Master Django onarımı başladı. Her adımın sonucu tek satırla yazılacak."
+
+    onar_adim 1 "Web portu denetleniyor"
+    local program ad diger=0
+    while read -r program <&3; do
+        [ -z "$program" ] && continue
+        ad="$(web_sunucusu_adi "$program")"
+        if kaldirilabilir_mi "$program"; then
+            bilgi "$ad kurulu ve web portunu kullanıyor ya da kullanabilir."
+            if evet_mi "$ad kaldırılsın mı?" E; then
+                if web_sunucusu_kaldir "$program"; then
+                    duzeldi "$ad durduruldu ve kaldırıldı."
+                else
+                    kaldi "$ad kaldırılamadı. Ayrıntı: $KAYIT"
+                fi
+            else
+                kaldi "$ad yerinde bırakıldı. O çalıştıkça site açılmayabilir."
+            fi
+        else
+            diger=1
+            kaldi "80 ya da 443 portunu $program programı kullanıyor. Bu programı kapatman gerekiyor."
+        fi
+    done 3< <(web_portu_tutanlar)
+    [ "$diger" = 0 ] && ! web_portu_tutanlar | grep -q . && tamam "Web portunu başka bir program tutmuyor."
+
+    onar_adim 2 "Veritabanı ve Redis denetleniyor"
+    local s
+    for s in postgresql redis-server; do
+        if servis_calisiyor_mu "$s"; then
+            tamam "$s çalışıyor."
+        else
+            systemctl enable --now "$s" >>"$KAYIT" 2>&1
+            if servis_calisiyor_mu "$s"; then duzeldi "$s durmuştu, yeniden başlatıldı."; else kaldi "$s başlatılamadı."; fi
+        fi
+    done
+
+    onar_adim 3 "Dosya izinleri düzeltiliyor"
+    if izinleri_duzelt >>"$KAYIT" 2>&1; then
+        tamam "Dosya ve klasör izinleri olması gerektiği gibi."
+    else
+        kaldi "Bazı izinler düzeltilemedi. Ayrıntı: $KAYIT"
+    fi
+
+    onar_adim 4 "Tablolar ve tasarım yenileniyor"
+    if django migrate --noinput >>"$KAYIT" 2>&1; then
+        tamam "Veritabanı tabloları güncel."
+    else
+        kaldi "Veritabanı tabloları güncellenemedi. Ayrıntı: $KAYIT"
+    fi
+    if tasarimi_derle; then
+        tamam "Tasarım yeniden derlendi."
+    else
+        uyari "Tailwind çalışmadı, paketle gelen hazır stil dosyası kullanılıyor."
+    fi
+    if django collectstatic --noinput --clear >>"$KAYIT" 2>&1; then
+        tamam "Stil ve betik dosyaları yerinde."
+    else
+        kaldi "Stil ve betik dosyaları kopyalanamadı. Ayrıntı: $KAYIT"
+    fi
+
+    onar_adim 5 "Servisler yeniden başlatılıyor"
+    servis_dosyalarini_yaz >>"$KAYIT" 2>&1
+    systemctl enable radyo-master-web.service radyo-master-isci.service radyo-master-zamanlayici.timer >>"$KAYIT" 2>&1
+    systemctl restart radyo-master-web.service radyo-master-isci.service >>"$KAYIT" 2>&1
+    systemctl start radyo-master-zamanlayici.timer >>"$KAYIT" 2>&1
+    sleep 3
+    for s in radyo-master-web radyo-master-isci radyo-master-zamanlayici.timer; do
+        if servis_calisiyor_mu "$s"; then
+            tamam "$s çalışıyor."
+        else
+            kaldi "$s başlamadı. Son kayıtlar: journalctl -u $s -n 30"
+        fi
+    done
+
+    onar_adim 6 "Nginx denetleniyor"
+    if [ ! -f "$NGINX_DOSYA" ] || [ ! -L /etc/nginx/sites-enabled/radyo-master ] || ! nginx -t >>"$KAYIT" 2>&1; then
+        nginx_ayarini_yaz
+        if nginx -t >>"$KAYIT" 2>&1; then
+            duzeldi "Nginx ayarı bozuktu, baştan yazıldı. Sertifika varsa sonraki adımda yeniden bağlanacak."
+        else
+            kaldi "Nginx ayarı düzeltilemedi. Ayrıntı: $KAYIT"
+        fi
+    else
+        tamam "Nginx ayarı geçerli."
+    fi
+    systemctl enable nginx >>"$KAYIT" 2>&1
+    systemctl reload-or-restart nginx >>"$KAYIT" 2>&1
+    if servis_calisiyor_mu nginx; then tamam "Nginx çalışıyor."; else kaldi "Nginx başlamadı."; fi
+
+    onar_adim 7 "SSL sertifikası denetleniyor"
+    local ana sonuc=0
+    ana="$(ortam_oku RM_ALAN_ADLARI | cut -d, -f1)"
+    if [ -f "/etc/letsencrypt/live/$ana/fullchain.pem" ]; then
+        certbot renew --quiet --no-random-sleep-on-renew >>"$SSL_KAYIT" 2>&1 || true
+    fi
+    if [ -z "$(ortam_oku RM_SSL_EPOSTA)" ]; then
+        uyari "Ayar dosyasında sertifika e-postası yok, sertifika e-postasız istenecek. Eklemek için: radyo-master ssl"
+    fi
+    ssl_al || sonuc=$?
+    case "$sonuc" in
+        0) ssl_zamanlayici kapat; tamam "Sertifika geçerli, site https ile açılıyor." ;;
+        2) ssl_zamanlayici ac; uyari "Alan adı bu sunucuya ulaşmıyor. Sunucu her saat kendisi deneyecek, A kaydını denetle." ;;
+        *) ssl_zamanlayici ac; bilgi "Sunucu sertifikayı her saat kendisi yeniden deneyecek." ;;
+    esac
+
+    onar_adim 8 "Site denetleniyor"
+    local kod
+    kod="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 15 -H "Host: $ana" http://127.0.0.1/ || true)"
+    case "$kod" in
+        200|301|302|308) tamam "Site yanıt veriyor." ;;
+        503) uyari "Site bakım modunda. Panelden bakım modunu kapatabilirsin." ;;
+        *) kaldi "Site yanıt vermiyor (durum kodu: ${kod:-yok}). Son kayıtlar: radyo-master kayitlar" ;;
+    esac
+
+    echo
+    if [ "$ONAR_SORUN" -eq 0 ]; then
+        bilgi "Onarım bitti. $ONAR_DUZELEN sorun düzeltildi, kalan sorun yok."
+    else
+        bilgi "Onarım bitti. $ONAR_DUZELEN sorun düzeltildi, $ONAR_SORUN sorun kaldı. Yukarıda HATA ile başlayan satırlara bak."
+        bilgi "Ayrıntılı kayıt: $KAYIT"
+        return 1
+    fi
+}
+
 komut="${1:-yardim}"
 shift || true
 
 case "$komut" in
+    onar)
+        onar
+        ;;
     sifre)
         if [ -z "${1:-}" ]; then
             echo "Kullanıcı adını da yaz. Örnek: radyo-master sifre yonetici" >&2
@@ -53,20 +229,13 @@ case "$komut" in
         exec bash "$KOD/kurulum/guncelle.sh" "$@"
         ;;
     ssl)
-        ALANLAR="$(grep -E '^RM_ALAN_ADLARI=' "$ORTAM" | cut -d= -f2- | tr ',' ' ')"
-        read -r -p "Sertifika uyarıları için e-posta adresi: " EPOSTA
-        echo "Let's Encrypt kullanım koşulları: https://letsencrypt.org/repository/"
-        read -r -p "Koşulları kabul ediyor musun? (e/h): " CEVAP
-        case "${CEVAP,,}" in e|evet) ;; *) echo "SSL kurulmadı."; exit 0 ;; esac
-        ARGUMANLAR=()
-        for alan in $ALANLAR; do ARGUMANLAR+=(-d "$alan"); done
-        certbot --nginx "${ARGUMANLAR[@]}" --non-interactive --agree-tos -m "$EPOSTA" --redirect
-        sed -i 's/^RM_HTTPS=.*/RM_HTTPS=1/' "$ORTAM"
-        systemctl restart radyo-master-web.service
-        echo "SSL kuruldu, site https ile açılıyor."
+        ssl_komutu "${1:-}"
         ;;
     durum)
         systemctl --no-pager status radyo-master-web.service radyo-master-isci.service radyo-master-zamanlayici.timer nginx postgresql redis-server | grep -E '●|Active:' || true
+        if systemctl is-enabled --quiet radyo-master-ssl.timer 2>/dev/null; then
+            echo "SSL sertifikası henüz alınamadı, saatte bir yeniden deneniyor."
+        fi
         ;;
     yeniden-baslat)
         systemctl restart radyo-master-web.service radyo-master-isci.service
