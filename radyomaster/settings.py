@@ -146,7 +146,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 # Site https ile kurulduysa tarayıcı bir yıl boyunca yalnızca https kullanır.
 SECURE_HSTS_SECONDS = 31536000 if HTTPS_KULLAN else 0
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
-SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+# Tarayıcılar bu başlığı yalnızca https sitelerde dikkate alır, http sitede konsola uyarı yazar.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin' if HTTPS_KULLAN else None
 X_FRAME_OPTIONS = 'DENY'
 USE_X_FORWARDED_HOST = False
 

@@ -18,7 +18,7 @@ TAILWIND_SURUMU="v4.3.5"
 DAL="main"
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Bu komut root olarak çalıştırılmalı." >&2
+    echo "HATA: Bu komut root olarak çalıştırılmalı. Önce sudo -i yazıp root ol, sonra komutu yeniden çalıştır." >&2
     exit 1
 fi
 DEPO="$(grep -E '^RM_DEPO=' "$ORTAM" | cut -d= -f2- || true)"
@@ -32,7 +32,7 @@ django() {
 }
 
 geri_al() {
-    echo "Güncelleme yarıda kaldı, eski sürüme dönülüyor." >&2
+    echo "HATA: Güncelleme yarıda kaldı, eski sürüme dönülüyor." >&2
     if [ -d "$KOD.eski" ]; then
         rm -rf "$KOD"
         mv "$KOD.eski" "$KOD"
@@ -44,34 +44,45 @@ geri_al() {
     exit 1
 }
 
-echo "1/6 Yedek alınıyor"
-django yedek_al --neden guncelleme
 
-echo "2/6 Yeni sürüm hazırlanıyor"
+echo "Adım 1 / 6: Yeni sürüm hazırlanıyor"
 GECICI="$(mktemp -d)"
 trap 'rm -rf "$GECICI"' EXIT
 if [ -n "${1:-}" ]; then
     ZIP="$(readlink -f "$1")"
     if [ ! -f "$ZIP" ]; then
-        echo "Dosya bulunamadı: $1" >&2
+        echo "HATA: Dosya bulunamadı: $1. Sunucuda hiçbir şey değişmedi." >&2
         exit 1
     fi
-    unzip -q "$ZIP" -d "$GECICI/acik"
+    if ! unzip -q "$ZIP" -d "$GECICI/acik" >>"$KAYIT" 2>&1; then
+        echo "HATA: Zip dosyası açılamadı, dosya bozuk ya da eksik inmiş olabilir. Sunucuda hiçbir şey değişmedi." >&2
+        exit 1
+    fi
 else
-    curl -fsSL "https://codeload.github.com/$DEPO/tar.gz/refs/heads/$DAL" -o "$GECICI/kaynak.tar.gz"
+    if ! curl -fsSL "https://codeload.github.com/$DEPO/tar.gz/refs/heads/$DAL" -o "$GECICI/kaynak.tar.gz" 2>>"$KAYIT"; then
+        echo "HATA: Yeni sürüm GitHub'dan indirilemedi. Sunucunun internet bağlantısını denetle. Sunucuda hiçbir şey değişmedi." >&2
+        exit 1
+    fi
     mkdir -p "$GECICI/acik"
     tar -xzf "$GECICI/kaynak.tar.gz" -C "$GECICI/acik"
 fi
 YENI="$(dirname "$(find "$GECICI/acik" -maxdepth 3 -name manage.py -type f | head -n 1)")"
 if [ -z "$YENI" ] || [ ! -d "$YENI/cekirdek" ]; then
-    echo "İndirilen dosyalarda Radyo Master Django bulunamadı." >&2
+    echo "HATA: Verilen dosyalarda Radyo Master Django bulunamadı. Sunucuda hiçbir şey değişmedi." >&2
     exit 1
 fi
 ESKI_SURUM="$(grep -E "^SURUM *=" "$KOD/radyomaster/settings.py" | cut -d"'" -f2 || true)"
 YENI_SURUM="$(grep -E "^SURUM *=" "$YENI/radyomaster/settings.py" | cut -d"'" -f2 || true)"
 echo "Kurulu sürüm: ${ESKI_SURUM:-bilinmiyor}, yeni sürüm: ${YENI_SURUM:-bilinmiyor}"
 
-echo "3/6 Dosyalar değiştiriliyor"
+echo "Adım 2 / 6: Yedek alınıyor"
+if ! django yedek_al --neden guncelleme >>"$KAYIT" 2>&1; then
+    echo "HATA: Yedek alınamadı, güncelleme başlamadan durdu. Sunucuda hiçbir şey değişmedi. Ayrıntı: $KAYIT" >&2
+    exit 1
+fi
+echo "Tamam: Yedek alındı."
+
+echo "Adım 3 / 6: Dosyalar değiştiriliyor"
 rm -rf "$KOD.eski"
 mv "$KOD" "$KOD.eski"
 trap 'geri_al' ERR
@@ -83,10 +94,10 @@ find "$KOD" -type d -exec chmod 755 {} +
 find "$KOD" -type f -exec chmod 644 {} +
 chmod 755 "$KOD/manage.py" "$KOD"/kurulum/*.sh
 
-echo "4/6 Python paketleri güncelleniyor"
+echo "Adım 4 / 6: Python paketleri güncelleniyor"
 "$SANAL/bin/pip" install -r "$KOD/requirements.txt" >>"$KAYIT" 2>&1
 
-echo "5/6 Tablolar ve tasarım güncelleniyor"
+echo "Adım 5 / 6: Tablolar ve tasarım güncelleniyor"
 django migrate --noinput >>"$KAYIT" 2>&1
 TW="$KOK/araclar/tailwindcss"
 case "$(uname -m)" in x86_64|amd64) M=x64 ;; aarch64|arm64) M=arm64 ;; *) M="" ;; esac
@@ -102,7 +113,7 @@ else
 fi
 django collectstatic --noinput --clear >>"$KAYIT" 2>&1
 
-echo "6/6 Servisler yeniden başlatılıyor"
+echo "Adım 6 / 6: Servisler yeniden başlatılıyor"
 for dosya in "$KOD"/kurulum/systemd/*; do
     sed -e "s#__KOD__#$KOD#g; s#__SANAL__#$SANAL#g; s#__VERI__#/var/lib/radyo-master#g; s#__KULLANICI__#$KULLANICI#g" \
         "$dosya" >"/etc/systemd/system/$(basename "$dosya")"
@@ -113,4 +124,16 @@ systemctl restart radyo-master-web.service radyo-master-isci.service
 systemctl enable --now radyo-master-zamanlayici.timer >/dev/null 2>&1
 trap - ERR
 rm -rf "$KOD.eski"
-echo "Güncelleme tamamlandı. Kurulu sürüm: ${YENI_SURUM:-bilinmiyor}"
+ANA_ALAN="$(grep -E '^RM_ALAN_ADLARI=' "$ORTAM" | cut -d= -f2- | cut -d, -f1 || true)"
+SITE_DURUMU=""
+for _ in $(seq 1 30); do
+    SITE_DURUMU="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 5 -H "Host: $ANA_ALAN" http://127.0.0.1/ || true)"
+    case "$SITE_DURUMU" in 200|301|302|308|503) break ;; esac
+    sleep 1
+done
+case "$SITE_DURUMU" in
+    200|301|302|308|503) echo "Tamam: Site yanıt veriyor." ;;
+    *) echo "UYARI: Site henüz yanıt vermiyor (durum kodu: ${SITE_DURUMU:-yok}). Bir dakika sonra açılmazsa: radyo-master onar" ;;
+esac
+echo "Tamam: Güncelleme tamamlandı. Kurulu sürüm: ${YENI_SURUM:-bilinmiyor}"
+echo "Bir şey ters giderse: radyo-master onar"

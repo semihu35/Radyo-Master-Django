@@ -191,7 +191,11 @@ onar() {
 
     onar_adim 8 "Site denetleniyor"
     local kod
-    kod="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 15 -H "Host: $ana" http://127.0.0.1/ || true)"
+    for _ in $(seq 1 20); do
+        kod="$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 -H "Host: $ana" http://127.0.0.1/ || true)"
+        case "$kod" in 200|301|302|308|503) break ;; esac
+        sleep 1
+    done
     case "$kod" in
         200|301|302|308) tamam "Site yanıt veriyor." ;;
         503) uyari "Site bakım modunda. Panelden bakım modunu kapatabilirsin." ;;

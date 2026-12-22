@@ -924,15 +924,17 @@ radyo-master guncelle
 
 Komut sırayla şunları yapar:
 
-1. Önce yedek alır.
-2. Yeni sürümü GitHub'dan indirir.
+1. Yeni sürümü GitHub'dan indirir ya da verdiğin zip dosyasını açar. İndirme olmazsa ya da zip
+   bozuksa hiçbir şeye dokunmadan durur.
+2. Yedek alır.
 3. Eski dosyaları kenara alır, yenilerini yerleştirir. Senin verilerine, görsellerine ve ayar
    dosyana dokunmaz.
 4. Python paketlerini günceller.
 5. Tabloları ve tasarımı günceller.
-6. Servisleri yeniden başlatır.
+6. Servisleri yeniden başlatır ve sitenin yanıt verip vermediğine bakar.
 
-Bir adım başarısız olursa eski sürüme kendiliğinden döner ve ne olduğunu söyler. Güncellemeden
+Her adım "Adım 3 / 6" gibi bir satırla başlar. Bir adım başarısız olursa eski sürüme kendiliğinden
+döner ve ne olduğunu HATA ile başlayan bir satırla söyler. Güncellemeden
 önce alınan yedek panelde durur. Kayıt dosyası /var/log/radyo-master-guncelleme.log adresindedir.
 
 Zip dosyasından güncellemek için zip dosyasını sunucuya yükle ve yolunu yaz:
